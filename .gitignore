@@ -1,0 +1,32 @@
+# Project-local environments and validation tools
+.venv/
+.tools/
+
+# Python caches and coverage artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Packaging artifacts
+build/
+dist/
+*.spec
+
+# Generated books, temporary archives, local collections, and benchmarks
+.benchmark*/
+*.kepub.epub
+*.cbz
+.komi-*.tmp
+output/
+Manga/
+manga/
+
+# Editor and operating-system files
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini
+.DS_Store

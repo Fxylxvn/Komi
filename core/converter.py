@@ -1,0 +1,504 @@
+"""Orchestrate lossless single-volume and batch conversions."""
+
+from __future__ import annotations
+
+import stat
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+
+from .archive import (
+    create_temporary_archive,
+    discard_temporary,
+    publish_archive,
+    verify_images,
+)
+from .cbz import build_cbz, image_entry_names, validate_cbz
+from .errors import KomiError
+from .kepub import build_kepub, image_entry_paths, validate_kepub
+from .metadata import (
+    DEFAULT_LANGUAGE,
+    DEFAULT_TITLE_TEMPLATE,
+    create_book_metadata,
+    filename_for_title,
+    generate_title,
+    validate_metadata_values,
+    validate_title_template,
+)
+from .scanner import (
+    Volume,
+    discover_volume_directories,
+    scan_volume,
+)
+
+
+class OutputFormat(str, Enum):
+    """Supported output archive formats."""
+
+    KEPUB = "kepub"
+    CBZ = "cbz"
+
+
+class ReadingDirection(str, Enum):
+    """Page progression direction; source page order is never reversed."""
+
+    RTL = "rtl"
+    LTR = "ltr"
+
+
+class ProgressStage(str, Enum):
+    """Stages reported by the conversion engine."""
+
+    STARTING = "starting"
+    CONVERTING = "converting"
+    VERIFYING = "verifying"
+    COMPLETED = "completed"
+    SKIPPED = "skipped"
+    FAILED = "failed"
+
+
+class ResultStatus(str, Enum):
+    """Final outcome for one planned volume."""
+
+    CONVERTED = "converted"
+    SKIPPED = "skipped"
+    FAILED = "failed"
+
+
+class ConversionError(KomiError):
+    """Raised when conversion cannot be planned or started safely."""
+
+
+class OutputCollisionError(ConversionError):
+    """Raised when two planned volumes would publish the same output filename."""
+
+
+@dataclass(frozen=True)
+class ConversionOptions:
+    """All inputs for one independent conversion operation."""
+
+    source: Path
+    series: str
+    author: str
+    output: Path
+    batch: bool = False
+    language: str = DEFAULT_LANGUAGE
+    start_volume: int = 1
+    title_template: str = DEFAULT_TITLE_TEMPLATE
+    direction: ReadingDirection = ReadingDirection.RTL
+    output_format: OutputFormat = OutputFormat.KEPUB
+    verify: bool = False
+    overwrite: bool = False
+
+
+@dataclass(frozen=True)
+class ProgressEvent:
+    """UI-independent progress information for one volume and page."""
+
+    stage: ProgressStage
+    volume_index: int
+    volume_total: int
+    title: str
+    current_page: int
+    total_pages: int
+
+    @property
+    def progress(self) -> float:
+        """Fraction of the current volume's pages completed, from 0 to 1."""
+        if self.total_pages == 0:
+            return 0.0
+        return self.current_page / self.total_pages
+
+
+@dataclass(frozen=True)
+class VolumeResult:
+    """Outcome and size information for one planned volume."""
+
+    volume_number: int
+    source_directory: Path
+    title: str
+    output_path: Path
+    status: ResultStatus
+    pages: int = 0
+    input_bytes: int = 0
+    output_bytes: int = 0
+    elapsed_seconds: float = 0.0
+    verified: bool = False
+    message: str = ""
+
+    @property
+    def size_difference_bytes(self) -> int:
+        """Archive size minus the total size of its source images."""
+        return self.output_bytes - self.input_bytes
+
+
+@dataclass(frozen=True)
+class ConversionReport:
+    """Final results and aggregate sizes for a conversion operation."""
+
+    results: tuple[VolumeResult, ...]
+    elapsed_seconds: float
+    output_directory: Path
+
+    @property
+    def successful_results(self) -> tuple[VolumeResult, ...]:
+        return tuple(
+            result for result in self.results if result.status is ResultStatus.CONVERTED
+        )
+
+    @property
+    def skipped_results(self) -> tuple[VolumeResult, ...]:
+        return tuple(
+            result for result in self.results if result.status is ResultStatus.SKIPPED
+        )
+
+    @property
+    def failed_results(self) -> tuple[VolumeResult, ...]:
+        return tuple(
+            result for result in self.results if result.status is ResultStatus.FAILED
+        )
+
+    @property
+    def total_input_bytes(self) -> int:
+        """Total source image size for successfully converted volumes."""
+        return sum(result.input_bytes for result in self.successful_results)
+
+    @property
+    def total_output_bytes(self) -> int:
+        """Total archive size for successfully converted volumes."""
+        return sum(result.output_bytes for result in self.successful_results)
+
+    @property
+    def total_size_difference_bytes(self) -> int:
+        return self.total_output_bytes - self.total_input_bytes
+
+
+@dataclass(frozen=True)
+class _VolumePlan:
+    index: int
+    directory: Path
+    number: int
+    title: str
+    destination: Path
+
+
+_SUFFIXES = {
+    OutputFormat.KEPUB: ".kepub.epub",
+    OutputFormat.CBZ: ".cbz",
+}
+
+
+def convert(
+    options: ConversionOptions,
+    progress: Callable[[ProgressEvent], None] | None = None,
+) -> ConversionReport:
+    """Convert the selected volume or immediate subdirectories sequentially.
+
+    Invalid configuration raises an exception before anything is converted.
+    Problems confined to one volume become failed results, so later volumes
+    keep their planned numbers and can still be converted.
+    """
+    started = time.perf_counter()
+    source = _validated_source(Path(options.source).expanduser())
+    output_format = _output_format(options.output_format)
+    direction = _direction(options.direction)
+    series, author, language = validate_metadata_values(
+        options.series, options.author, options.language
+    )
+    validate_title_template(options.title_template)
+    start_volume = _validated_start_volume(options.start_volume)
+
+    output = Path(options.output).expanduser()
+    try:
+        output_status = output.stat()
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        raise ConversionError(
+            f"Could not access output path '{output}': {exc}"
+        ) from exc
+    else:
+        if not stat.S_ISDIR(output_status.st_mode):
+            raise ConversionError(f"Output path is not a directory: '{output}'.")
+    output_directory = output.resolve(strict=False)
+
+    directories = (
+        discover_volume_directories(source, exclude=output_directory)
+        if options.batch
+        else [source]
+    )
+    suffix = _SUFFIXES[output_format]
+    plans: list[_VolumePlan] = []
+    for index, directory in enumerate(directories):
+        number = start_volume + index
+        title = generate_title(series, number, options.title_template)
+        destination = output_directory / filename_for_title(title, suffix)
+        if (
+            destination.parent != output_directory
+            or Path(destination.name).name != destination.name
+        ):
+            raise ConversionError(
+                f"Generated filename would escape the output directory: '{title}'."
+            )
+        plans.append(
+            _VolumePlan(
+                index=index + 1,
+                directory=directory,
+                number=number,
+                title=title,
+                destination=destination,
+            )
+        )
+    _check_collisions(plans)
+
+    try:
+        output_directory.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise ConversionError(
+            f"Could not create output directory '{output_directory}': {exc}"
+        ) from exc
+
+    results: list[VolumeResult] = []
+    total = len(plans)
+    for plan in plans:
+        results.append(
+            _convert_plan(
+                plan=plan,
+                total=total,
+                options=options,
+                output_format=output_format,
+                direction=direction,
+                series=series,
+                author=author,
+                language=language,
+                progress=progress,
+            )
+        )
+
+    return ConversionReport(
+        results=tuple(results),
+        elapsed_seconds=time.perf_counter() - started,
+        output_directory=output_directory,
+    )
+
+
+def _convert_plan(
+    *,
+    plan: _VolumePlan,
+    total: int,
+    options: ConversionOptions,
+    output_format: OutputFormat,
+    direction: ReadingDirection,
+    series: str,
+    author: str,
+    language: str,
+    progress: Callable[[ProgressEvent], None] | None,
+) -> VolumeResult:
+    started = time.perf_counter()
+    pages = 0
+    input_bytes = 0
+    last_page = 0
+
+    def elapsed() -> float:
+        return time.perf_counter() - started
+
+    def emit(stage: ProgressStage, current_page: int, total_pages: int) -> None:
+        nonlocal last_page
+        last_page = current_page
+        if progress is not None:
+            progress(
+                ProgressEvent(
+                    stage=stage,
+                    volume_index=plan.index,
+                    volume_total=total,
+                    title=plan.title,
+                    current_page=current_page,
+                    total_pages=total_pages,
+                )
+            )
+
+    def result(
+        status: ResultStatus,
+        *,
+        output_bytes: int = 0,
+        verified: bool = False,
+        message: str = "",
+    ) -> VolumeResult:
+        return VolumeResult(
+            volume_number=plan.number,
+            source_directory=plan.directory,
+            title=plan.title,
+            output_path=plan.destination,
+            status=status,
+            pages=pages,
+            input_bytes=input_bytes,
+            output_bytes=output_bytes,
+            elapsed_seconds=elapsed(),
+            verified=verified,
+            message=message,
+        )
+
+    temporary: Path | None = None
+    try:
+        if plan.destination.exists() or plan.destination.is_symlink():
+            if not plan.destination.is_file():
+                emit(ProgressStage.FAILED, 0, 0)
+                return result(
+                    ResultStatus.FAILED,
+                    message=(
+                        f"Output path exists but is not a regular file: "
+                        f"'{plan.destination}'."
+                    ),
+                )
+            if not options.overwrite:
+                emit(ProgressStage.SKIPPED, 0, 0)
+                return result(
+                    ResultStatus.SKIPPED,
+                    message=(
+                        f"Output file already exists: '{plan.destination}'. "
+                        "Use --overwrite to replace it."
+                    ),
+                )
+
+        emit(ProgressStage.STARTING, 0, 0)
+        volume = scan_volume(plan.directory)
+        pages = len(volume.images)
+        input_bytes = sum(image.byte_size for image in volume.images)
+        emit(ProgressStage.CONVERTING, 0, pages)
+        metadata = create_book_metadata(
+            series=series,
+            author=author,
+            language=language,
+            volume=plan.number,
+            title_template=options.title_template,
+        )
+
+        try:
+            temporary = create_temporary_archive(plan.destination)
+
+            if output_format is OutputFormat.KEPUB:
+                build_kepub(
+                    temporary,
+                    volume,
+                    metadata,
+                    direction.value,
+                    lambda current, count: emit(
+                        ProgressStage.CONVERTING, current, count
+                    ),
+                )
+                validate_kepub(temporary, volume, metadata, direction.value)
+            else:
+                build_cbz(
+                    temporary,
+                    volume,
+                    lambda current, count: emit(
+                        ProgressStage.CONVERTING, current, count
+                    ),
+                )
+                validate_cbz(temporary, volume)
+
+            if options.verify:
+                emit(ProgressStage.VERIFYING, 0, pages)
+                images_to_verify = _verification_pairs(volume, output_format)
+                verify_images(
+                    temporary,
+                    images_to_verify,
+                    lambda current, count: emit(
+                        ProgressStage.VERIFYING, current, count
+                    ),
+                )
+
+            publish_archive(temporary, plan.destination, options.overwrite)
+            temporary = None
+        finally:
+            if temporary is not None:
+                discard_temporary(temporary)
+
+        output_bytes = plan.destination.stat().st_size
+        emit(ProgressStage.COMPLETED, pages, pages)
+        return result(
+            ResultStatus.CONVERTED,
+            output_bytes=output_bytes,
+            verified=options.verify,
+        )
+    except FileExistsError:
+        message = (
+            f"Output file already exists: '{plan.destination}'. "
+            "Use --overwrite to replace it."
+        )
+        emit(ProgressStage.FAILED, last_page, pages)
+        return result(ResultStatus.FAILED, message=message)
+    except Exception as exc:
+        if isinstance(exc, KomiError):
+            message = str(exc)
+        elif isinstance(exc, OSError):
+            message = f"File operation failed: {exc}"
+        else:
+            message = f"Unexpected {type(exc).__name__}: {exc}"
+        emit(ProgressStage.FAILED, last_page, pages)
+        return result(ResultStatus.FAILED, message=message)
+
+
+def _verification_pairs(
+    volume: Volume,
+    output_format: OutputFormat,
+) -> tuple[tuple[Path, str], ...]:
+    if output_format is OutputFormat.KEPUB:
+        archive_names = image_entry_paths(volume)
+    else:
+        archive_names = image_entry_names(volume)
+    return tuple(
+        (image.source, archive_name)
+        for image, archive_name in zip(volume.images, archive_names)
+    )
+
+
+def _check_collisions(plans: list[_VolumePlan]) -> None:
+    seen: dict[str, _VolumePlan] = {}
+    for plan in plans:
+        key = plan.destination.name.casefold()
+        earlier = seen.get(key)
+        if earlier is not None:
+            raise OutputCollisionError(
+                "Output filename collision: volumes "
+                f"{earlier.number} and {plan.number} both map to "
+                f"'{plan.destination.name}'. Include {{volume}} in the title template "
+                "or choose a different series name."
+            )
+        seen[key] = plan
+
+
+def _validated_source(source: Path) -> Path:
+    try:
+        source_status = source.stat()
+    except FileNotFoundError as exc:
+        raise ConversionError(f"Input directory does not exist: '{source}'.") from exc
+    except OSError as exc:
+        raise ConversionError(
+            f"Could not access input directory '{source}': {exc}"
+        ) from exc
+    if not stat.S_ISDIR(source_status.st_mode):
+        raise ConversionError(f"Input path is not a directory: '{source}'.")
+    return source.resolve()
+
+
+def _validated_start_volume(value: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ConversionError("Starting volume must be a positive integer.")
+    return value
+
+
+def _output_format(value: OutputFormat | str) -> OutputFormat:
+    try:
+        return OutputFormat(value)
+    except ValueError as exc:
+        raise ConversionError("Format must be 'kepub' or 'cbz'.") from exc
+
+
+def _direction(value: ReadingDirection | str) -> ReadingDirection:
+    try:
+        return ReadingDirection(value)
+    except ValueError as exc:
+        raise ConversionError("Direction must be 'rtl' or 'ltr'.") from exc
