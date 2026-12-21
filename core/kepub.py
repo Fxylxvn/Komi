@@ -31,6 +31,33 @@ _XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 
 _MODIFIED_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
+_CHAPTER_WORDS = {
+    "en": "Chapter",
+    "pl": "Rozdział",
+    "de": "Kapitel",
+    "fr": "Chapitre",
+    "es": "Capítulo",
+    "it": "Capitolo",
+}
+_PAGE_WORDS = {
+    "en": "Page",
+    "pl": "Strona",
+    "de": "Seite",
+    "fr": "Page",
+    "es": "Página",
+    "it": "Pagina",
+    "ja": "ページ",
+}
+_CONTENTS_WORDS = {
+    "en": "Contents",
+    "pl": "Spis treści",
+    "de": "Inhalt",
+    "fr": "Table des matières",
+    "es": "Índice",
+    "it": "Indice",
+    "ja": "目次",
+}
+
 _BOOK_CSS = """@charset "UTF-8";
 
 html,
@@ -112,7 +139,7 @@ def build_kepub(
         add_bytes(
             archive,
             NAVIGATION_PATH,
-            _navigation_document(metadata).encode("utf-8"),
+            _navigation_document(metadata, volume).encode("utf-8"),
             zipfile.ZIP_DEFLATED,
         )
         add_bytes(
@@ -223,7 +250,7 @@ def validate_kepub(
                 image_paths,
                 cover_index,
             )
-            _validate_navigation(archive, width)
+            _validate_navigation(archive, volume, metadata, width)
             _validate_pages(archive, volume, metadata, width, image_paths)
     except ArchiveValidationError:
         raise
@@ -279,21 +306,71 @@ def _page_document(
 """
 
 
-def _navigation_document(metadata: BookMetadata) -> str:
+def _book_language(language: str) -> str:
+    return language.replace("_", "-").split("-", 1)[0].lower()
+
+
+def chapter_display_name(name: str, language: str) -> str:
+    """Keep folder names verbatim, optionally prefixing purely numeric names."""
+    primary = _book_language(language)
+    if name.isascii() and name.isdigit():
+        if primary == "ja":
+            return f"第{name}章"
+        word = _CHAPTER_WORDS.get(primary, _CHAPTER_WORDS["en"])
+        return f"{word} {name}"
+    return name
+
+
+def _page_display_name(language: str, page_number: int) -> str:
+    word = _PAGE_WORDS.get(_book_language(language), _PAGE_WORDS["en"])
+    return f"{word} {page_number}"
+
+
+def _contents_label(language: str) -> str:
+    return _CONTENTS_WORDS.get(_book_language(language), _CONTENTS_WORDS["en"])
+
+
+def _toc_entries(volume: Volume, metadata: BookMetadata) -> list[tuple[str, str]]:
+    """Return real TOC entries, each chapter linking to its first included page."""
+    width = max(4, len(str(len(volume.images))))
+    entries: list[tuple[str, str]] = []
+    seen_chapters: set[str] = set()
+    for index, image in enumerate(volume.images, start=1):
+        href = f"pages/page_{index:0{width}d}.xhtml"
+        if image.chapter is None:
+            label = (
+                metadata.title
+                if not entries
+                else _page_display_name(metadata.language, index)
+            )
+            entries.append((href, label))
+        elif image.chapter not in seen_chapters:
+            seen_chapters.add(image.chapter)
+            entries.append(
+                (href, chapter_display_name(image.chapter, metadata.language))
+            )
+    return entries
+
+
+def _navigation_document(metadata: BookMetadata, volume: Volume) -> str:
     language = _escape(metadata.language)
-    title = _escape(metadata.title)
+    contents = _escape(_contents_label(metadata.language))
+    items = "\n".join(
+        f'        <li><a href="{href}">{_escape(label)}</a></li>'
+        for href, label in _toc_entries(volume, metadata)
+    )
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE html>
 <html xmlns="{_XHTML_NS}" xmlns:epub="{_EPUB_NS}" xml:lang="{language}" lang="{language}">
   <head>
     <meta charset="utf-8"/>
-    <title>Contents</title>
+    <title>{contents}</title>
   </head>
   <body>
     <nav epub:type="toc" id="toc">
-      <h1>Contents</h1>
+      <h1>{contents}</h1>
       <ol>
-        <li><a href="pages/page_0001.xhtml">{title}</a></li>
+{items}
       </ol>
     </nav>
   </body>
@@ -558,7 +635,12 @@ def _validate_package(
             )
 
 
-def _validate_navigation(archive: zipfile.ZipFile, width: int) -> None:
+def _validate_navigation(
+    archive: zipfile.ZipFile,
+    volume: Volume,
+    metadata: BookMetadata,
+    width: int,
+) -> None:
     root = _parse_xml(archive, NAVIGATION_PATH)
     if root.tag != f"{{{_XHTML_NS}}}html":
         raise ArchiveValidationError("nav.xhtml is not an XHTML document.")
@@ -572,12 +654,13 @@ def _validate_navigation(archive: zipfile.ZipFile, width: int) -> None:
             "nav.xhtml must contain exactly one toc nav element."
         )
     links = toc_navs[0].findall(f".//{{{_XHTML_NS}}}a")
-    expected_href = f"pages/page_{1:0{width}d}.xhtml"
-    if not links or links[0].get("href") != expected_href:
+    expected = _toc_entries(volume, metadata)
+    actual = [(link.get("href"), link.text or "") for link in links]
+    if actual != expected:
         raise ArchiveValidationError(
-            "The table of contents must start at the first manga page."
+            "The table of contents does not match the volume's pages and chapters."
         )
-    for link in links:
+    for link, _label in zip(links, expected):
         href = link.get("href")
         if not href or href.startswith(("/", "http:", "https:")):
             raise ArchiveValidationError(

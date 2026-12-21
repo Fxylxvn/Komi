@@ -13,7 +13,11 @@ from zipfile import ZipFile
 import pytest
 from PIL import Image
 
-from core.processing import ProcessingSettings, apply_processing
+from core.processing import (
+    ProcessingSettings,
+    apply_processing,
+    encode_processed_image,
+)
 from core.scanner import scan_volume
 from gui import KomiController
 
@@ -72,9 +76,7 @@ def _editor_payload(**overrides) -> dict:
 
 
 def _png_bytes(image: Image.Image) -> bytes:
-    buffer = BytesIO()
-    image.save(buffer, format="PNG", compress_level=6)
-    return buffer.getvalue()
+    return encode_processed_image(image, ProcessingSettings(), "PNG").data
 
 
 def test_editor_payload_is_lazy_and_thumbnails_are_requested_on_demand(

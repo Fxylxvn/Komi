@@ -66,6 +66,7 @@ class ImageInfo:
     width: int
     height: int
     byte_size: int
+    chapter: str | None = None
 
     @property
     def extension(self) -> str:
@@ -104,7 +105,13 @@ def natural_sort_key(value: str) -> NaturalSortKey:
 
 
 def scan_volume(directory: Path) -> Volume:
-    """Inspect all supported images directly inside one volume directory."""
+    """Inspect one volume, including direct images and chapter subdirectories.
+
+    Direct images come first. Immediate chapter folders follow in natural
+    order, with their images sorted naturally within each chapter. Each
+    ImageInfo keeps its original chapter name so editor reordering and
+    exclusion can be reflected in EPUB navigation.
+    """
     directory = Path(directory)
     if not directory.exists():
         raise ScanError(
@@ -128,22 +135,43 @@ def scan_volume(directory: Path) -> Volume:
             params={"path": directory, "message": str(exc)},
         ) from exc
 
-    nested_images = _find_nested_image_directories(directory, entries)
-    if nested_images:
-        listed = ", ".join(str(path) for path in nested_images)
-        raise UnsupportedStructureError(
-            f"Nested image directories are not supported in volume '{directory}': "
-            f"{listed}. Keep every page directly inside the volume directory.",
-            code="scan.nested_image_dirs",
-            params={"path": directory, "directories": listed},
+    images: list[ImageInfo] = []
+    failures: list[tuple[Path, str]] = []
+    _inspect_image_paths(
+        _supported_image_files(entries), chapter=None, images=images, failures=failures
+    )
+    chapter_dirs = _sorted_paths(entry for entry in entries if _is_dir(entry))
+    for chapter_dir in chapter_dirs:
+        try:
+            chapter_entries = list(chapter_dir.iterdir())
+        except OSError as exc:
+            raise ScanError(
+                f"Could not read chapter directory '{chapter_dir}': {exc}",
+                code="scan.chapter_unreadable",
+                params={"path": chapter_dir, "message": str(exc)},
+            ) from exc
+        nested_images = _find_nested_image_directories(chapter_dir, chapter_entries)
+        if nested_images:
+            listed = ", ".join(str(path) for path in nested_images)
+            raise UnsupportedStructureError(
+                f"Nested image directories inside chapter '{chapter_dir.name}' are "
+                f"not supported in volume '{directory}': {listed}. Keep chapter "
+                "images directly inside the chapter folder.",
+                code="scan.nested_chapter_dirs",
+                params={
+                    "path": directory,
+                    "chapter": chapter_dir.name,
+                    "directories": listed,
+                },
+            )
+        _inspect_image_paths(
+            _supported_image_files(chapter_entries),
+            chapter=chapter_dir.name,
+            images=images,
+            failures=failures,
         )
 
-    image_paths = _sorted_paths(
-        entry
-        for entry in entries
-        if entry.suffix.lower() in SUPPORTED_SUFFIXES and _is_file(entry)
-    )
-    if not image_paths:
+    if not images and not failures:
         raise EmptyVolumeError(
             f"Volume directory '{directory}' contains no supported images "
             f"({', '.join(sorted(SUPPORTED_SUFFIXES))}).",
@@ -154,8 +182,26 @@ def scan_volume(directory: Path) -> Volume:
             },
         )
 
-    images: list[ImageInfo] = []
-    failures: list[tuple[Path, str]] = []
+    if failures:
+        raise CorruptImageError(directory, failures)
+    return Volume(directory=directory, images=tuple(images))
+
+
+def _supported_image_files(entries: Iterable[Path]) -> list[Path]:
+    return _sorted_paths(
+        entry
+        for entry in entries
+        if entry.suffix.lower() in SUPPORTED_SUFFIXES and _is_file(entry)
+    )
+
+
+def _inspect_image_paths(
+    image_paths: list[Path],
+    *,
+    chapter: str | None,
+    images: list[ImageInfo],
+    failures: list[tuple[Path, str]],
+) -> None:
     for path in image_paths:
         try:
             byte_size = path.stat().st_size
@@ -187,12 +233,32 @@ def scan_volume(directory: Path) -> Volume:
                 width=width,
                 height=height,
                 byte_size=byte_size,
+                chapter=chapter,
             )
         )
 
-    if failures:
-        raise CorruptImageError(directory, failures)
-    return Volume(directory=directory, images=tuple(images))
+
+def has_direct_images(directory: Path) -> bool:
+    """Whether the directory itself contains a supported image file."""
+    try:
+        return any(
+            entry.suffix.lower() in SUPPORTED_SUFFIXES and _is_file(entry)
+            for entry in Path(directory).iterdir()
+        )
+    except OSError:
+        return False
+
+
+def contains_supported_images(directory: Path) -> bool:
+    """Whether any supported image exists at or below the given directory."""
+    try:
+        for _root, directories, files in os.walk(directory):
+            directories.sort(key=natural_sort_key)
+            if any(Path(name).suffix.lower() in SUPPORTED_SUFFIXES for name in files):
+                return True
+    except OSError:
+        return False
+    return False
 
 
 def discover_volume_directories(

@@ -31,7 +31,12 @@ from .metadata import (
     validate_metadata_values,
     validate_title_template,
 )
-from .processing import ProcessingSettings, apply_processing
+from .processing import (
+    ProcessingSettings,
+    apply_processing,
+    encode_processed_image,
+    images_have_identical_pixels,
+)
 from .scanner import (
     ImageInfo,
     Volume,
@@ -628,7 +633,7 @@ def _prepare_export_volume(
             input_bytes=input_bytes,
         )
 
-    temporary_directory = tempfile.TemporaryDirectory(prefix="komi-processed-")
+    temporary_directory: tempfile.TemporaryDirectory | None = None
     try:
         processed_images: list[ImageInfo] = []
         for output_index, original_index in enumerate(order, start=1):
@@ -637,20 +642,36 @@ def _prepare_export_volume(
             with Image.open(source.source) as opened:
                 opened.load()
                 transformed = apply_processing(opened, processing)
+                unchanged = images_have_identical_pixels(opened, transformed)
             try:
-                processed_path = (
-                    Path(temporary_directory.name) / f"page_{output_index:05d}.png"
-                )
-                transformed.save(processed_path, format="PNG", compress_level=6)
-                processed_images.append(
-                    ImageInfo(
-                        source=processed_path,
-                        format="PNG",
-                        width=transformed.width,
-                        height=transformed.height,
-                        byte_size=processed_path.stat().st_size,
+                if unchanged:
+                    # Processing was enabled but produced no pixel change on
+                    # this page. Keep its original compressed bytes instead of
+                    # re-encoding; this also avoids any lossy recompression.
+                    processed_images.append(source)
+                else:
+                    encoded = encode_processed_image(
+                        transformed, processing, source.format
                     )
-                )
+                    if temporary_directory is None:
+                        temporary_directory = tempfile.TemporaryDirectory(
+                            prefix="komi-processed-"
+                        )
+                    processed_path = (
+                        Path(temporary_directory.name)
+                        / f"page_{output_index:05d}.{encoded.extension}"
+                    )
+                    processed_path.write_bytes(encoded.data)
+                    processed_images.append(
+                        ImageInfo(
+                            source=processed_path,
+                            format=encoded.format,
+                            width=transformed.width,
+                            height=transformed.height,
+                            byte_size=len(encoded.data),
+                            chapter=source.chapter,
+                        )
+                    )
             finally:
                 transformed.close()
             _raise_if_cancelled(cancel)
@@ -665,7 +686,8 @@ def _prepare_export_volume(
             temporary_directory=temporary_directory,
         )
     except BaseException:
-        temporary_directory.cleanup()
+        if temporary_directory is not None:
+            temporary_directory.cleanup()
         raise
 
 

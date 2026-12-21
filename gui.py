@@ -48,12 +48,18 @@ from core.metadata import (
     validate_text,
     validate_title_template,
 )
-from core.processing import ProcessingError, ProcessingSettings, apply_processing
+from core.processing import (
+    ProcessingError,
+    ProcessingSettings,
+    apply_processing,
+    output_format_for,
+)
 from core.scanner import (
-    SUPPORTED_SUFFIXES,
     ImageInfo,
     ScanError,
+    contains_supported_images,
     discover_volume_directories,
+    has_direct_images,
     natural_sort_key,
     scan_volume,
 )
@@ -245,6 +251,7 @@ class KomiController:
 
         self._importing = False
         self._converting = False
+        self._pending_import: dict[str, Any] | None = None
         self._import_cancel: threading.Event | None = None
         self._cancel_event: threading.Event | None = None
         self._import_thread: threading.Thread | None = None
@@ -438,6 +445,8 @@ class KomiController:
                             "width": image.width,
                             "height": image.height,
                             "byte_size": image.byte_size,
+                            "chapter": image.chapter,
+                            "format": image.format,
                         }
                         for index, image in enumerate(entry.images)
                     ],
@@ -624,7 +633,7 @@ class KomiController:
     def start_import(
         self, raw_paths: Sequence[str] | str, mode: str = "volumes"
     ) -> dict[str, Any]:
-        """Start a background import from validated dialog or native-drop paths."""
+        """Start an import, pausing auto-drops whose structure is ambiguous."""
         if mode not in _IMPORT_MODES:
             return self._with_notice("error", self._t("notice.import_mode_unsupported"))
         if isinstance(raw_paths, str):
@@ -634,23 +643,86 @@ class KomiController:
         ):
             return self._with_notice("error", self._t("notice.import_bad_paths"))
         with self._lock:
+            if self._pending_import is not None:
+                self._notice_locked("warning", self._t("notice.import_choice_pending"))
+                return self._snapshot_locked()
             if self._importing or self._converting:
                 self._notice_locked("warning", self._t("notice.busy"))
                 return self._snapshot_locked()
             if not raw_paths:
                 return self._snapshot_locked()
-            self._importing = True
-            self._import_cancel = threading.Event()
+            if mode == "auto" and self._ambiguous_drop_paths(raw_paths):
+                names = [_short_path(raw) for raw in raw_paths]
+                full_paths = [str(Path(raw).expanduser()) for raw in raw_paths]
+                self._pending_import = {"paths": list(raw_paths)}
+                self._touch_locked()
+                self._next_event_locked(
+                    "import_choice_required",
+                    {"paths": names, "full_paths": full_paths},
+                )
+                return self._snapshot_locked()
+            return self._start_import_locked(list(raw_paths), mode)
+
+    def resolve_import_choice(self, choice: Any) -> dict[str, Any]:
+        """Resolve an ambiguous drop as chapters of one volume or separate volumes."""
+        with self._lock:
+            pending = self._pending_import
+            if pending is None:
+                self._notice_locked("warning", self._t("notice.import_choice_expired"))
+                return self._snapshot_locked()
+            if choice not in ("chapters", "separate", "cancel"):
+                self._notice_locked("error", self._t("notice.import_choice_invalid"))
+                return self._snapshot_locked()
+            raw_paths = list(pending["paths"])
+            self._pending_import = None
             self._touch_locked()
-            self._next_event_locked("import_started", {"mode": mode})
-            state = self._snapshot_locked()
-            thread = threading.Thread(
-                target=self._import_worker,
-                args=(list(raw_paths), mode, self._import_cancel),
-                name="komi-import",
-                daemon=True,
-            )
-            self._import_thread = thread
+            if choice == "cancel":
+                self._notice_locked("info", self._t("notice.import_cancelled"))
+                return self._snapshot_locked()
+            if self._importing or self._converting:
+                self._notice_locked("warning", self._t("notice.busy"))
+                return self._snapshot_locked()
+            mode = "volumes" if choice == "chapters" else "auto"
+            return self._start_import_locked(raw_paths, mode)
+
+    def _ambiguous_drop_paths(self, raw_paths: Sequence[str]) -> list[Path]:
+        ambiguous: list[Path] = []
+        for raw in raw_paths:
+            try:
+                path = Path(raw).expanduser().resolve(strict=True)
+            except (OSError, RuntimeError):
+                continue
+            if (
+                path.is_dir()
+                and not has_direct_images(path)
+                and contains_supported_images(path)
+            ):
+                ambiguous.append(path)
+        return ambiguous
+
+    def _pending_import_choice_payload_locked(self) -> dict[str, Any] | None:
+        if self._pending_import is None:
+            return None
+        raw_paths = list(self._pending_import["paths"])
+        return {
+            "paths": [_short_path(raw) for raw in raw_paths],
+            "full_paths": [str(Path(raw).expanduser()) for raw in raw_paths],
+        }
+
+    def _start_import_locked(self, raw_paths: list[str], mode: str) -> dict[str, Any]:
+        self._pending_import = None
+        self._importing = True
+        self._import_cancel = threading.Event()
+        self._touch_locked()
+        self._next_event_locked("import_started", {"mode": mode})
+        state = self._snapshot_locked()
+        thread = threading.Thread(
+            target=self._import_worker,
+            args=(raw_paths, mode, self._import_cancel),
+            name="komi-import",
+            daemon=True,
+        )
+        self._import_thread = thread
         thread.start()
         return state
 
@@ -699,30 +771,19 @@ class KomiController:
             for path in resolved_paths:
                 if cancel_event.is_set():
                     break
-                has_images = _has_direct_images(path)
+                has_images = has_direct_images(path)
+                if mode == "volumes":
+                    # Explicit Add folder intent: every selected directory is
+                    # one volume, whether flat or organized into chapters.
+                    units.append(_ImportUnit(path, None))
+                    continue
                 if mode == "series" and has_images:
                     self._notice(
                         "info",
                         self._t("notice.single_volume_use_add", name=path.name),
                     )
                     continue
-                if has_images and mode in ("volumes", "auto"):
-                    units.append(_ImportUnit(path, None))
-                    continue
-
-                if mode == "volumes":
-                    try:
-                        child_volumes = discover_volume_directories(
-                            path, exclude=exclude
-                        )
-                    except ScanError:
-                        child_volumes = []
-                    if child_volumes:
-                        self._notice(
-                            "info",
-                            self._t("notice.series_folder_use_import", name=path.name),
-                        )
-                        continue
+                if has_images:
                     units.append(_ImportUnit(path, None))
                     continue
 
@@ -852,6 +913,9 @@ class KomiController:
                 "error", self._t("notice.invalid_overwrite_choice")
             )
         with self._lock:
+            if self._pending_import is not None:
+                self._notice_locked("warning", self._t("notice.import_choice_pending"))
+                return self._snapshot_locked()
             if self._importing or self._converting:
                 self._notice_locked("warning", self._t("notice.busy"))
                 return self._snapshot_locked()
@@ -1194,6 +1258,13 @@ class KomiController:
                     "directory": str(entry.directory),
                     "folder_name": entry.directory.name,
                     "pages": entry.pages,
+                    "chapters": len(
+                        {
+                            image.chapter
+                            for image in entry.images
+                            if image.chapter is not None
+                        }
+                    ),
                     "input_bytes": entry.input_bytes,
                     "thumbnail": entry.thumbnail,
                     "number": self._effective_number_locked(entry, index),
@@ -1204,7 +1275,9 @@ class KomiController:
                     "filename": analysis.filenames.get(entry.id),
                     "status": status.status,
                     "message": status.message,
-                    "has_custom_processing": edit.processing.enabled,
+                    "has_custom_processing": edit.processing.customized,
+                    "compression_mode": edit.processing.compression_mode,
+                    "processing_lossy": self._edit_uses_lossy_compression(edit, entry),
                     "has_page_edits": edit.has_page_edits(),
                     "included_pages": len(edit.included_order()),
                     "excluded_pages": len(edit.excluded),
@@ -1241,6 +1314,7 @@ class KomiController:
             "validation": analysis.validation,
             "importing": self._importing,
             "converting": self._converting,
+            "pending_import_choice": self._pending_import_choice_payload_locked(),
             "cancelling": bool(
                 self._cancel_event is not None and self._cancel_event.is_set()
             ),
@@ -1440,6 +1514,15 @@ class KomiController:
             self._edits[entry.id] = edit
         return edit
 
+    @staticmethod
+    def _edit_uses_lossy_compression(edit: VolumeEdit, entry: QueueEntry) -> bool:
+        if not edit.processing.enabled:
+            return False
+        return any(
+            output_format_for(edit.processing, entry.images[index].format) == "JPEG"
+            for index in edit.included_order()
+        )
+
     def _t(self, key: str, **params: object) -> str:
         return translate(self._ui_language, key, **params)
 
@@ -1613,6 +1696,9 @@ class KomiApi:
 
     def reset_volume_numbers(self) -> dict[str, Any]:
         return self._controller.reset_volume_numbers()
+
+    def resolve_import_choice(self, choice: str) -> dict[str, Any]:
+        return self._controller.resolve_import_choice(choice)
 
     def get_volume_editor(self, entry_id: str) -> dict[str, Any]:
         return self._controller.get_volume_editor(entry_id)
@@ -1876,16 +1962,6 @@ def _preview_payload(image: Image.Image) -> dict[str, Any]:
         }
     finally:
         preview.close()
-
-
-def _has_direct_images(directory: Path) -> bool:
-    try:
-        return any(
-            entry.is_file() and entry.suffix.lower() in SUPPORTED_SUFFIXES
-            for entry in directory.iterdir()
-        )
-    except OSError:
-        return False
 
 
 def _path_key(path: Path) -> str:

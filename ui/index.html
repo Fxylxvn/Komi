@@ -292,9 +292,55 @@
             <p class="editor-hint" data-i18n="editor.processingHint">Settings apply to the entire volume. Only this page is previewed.</p>
 
             <div id="editor-mode-card" class="editor-mode-card">
-              <strong id="editor-mode-title"></strong>
+              <div class="editor-mode-heading">
+                <strong id="editor-mode-title"></strong>
+                <span id="editor-lossy-badge" class="lossy-badge" data-i18n="compression.lossy" hidden>Lossy</span>
+              </div>
               <p id="editor-mode-hint"></p>
             </div>
+
+            <section class="editor-control-group compression-section" aria-labelledby="compression-heading">
+              <div class="editor-group-head">
+                <h3 id="compression-heading" data-i18n="compression.heading">Compression</h3>
+                <button id="editor-reset-compression" class="parameter-reset" type="button"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+              </div>
+              <div class="segmented compression-segmented" role="radiogroup" aria-label="Compression" data-i18n-aria="compression.aria">
+                <label class="segment">
+                  <input type="radio" name="compression-mode" value="lossless">
+                  <span data-i18n="compression.lossless">Lossless</span>
+                </label>
+                <label class="segment">
+                  <input type="radio" name="compression-mode" value="smart">
+                  <span data-i18n="compression.smart">Smart</span>
+                </label>
+                <label class="segment">
+                  <input type="radio" name="compression-mode" value="custom">
+                  <span data-i18n="compression.custom">Custom</span>
+                </label>
+              </div>
+              <p id="compression-hint" class="control-hint compression-hint"></p>
+              <div id="compression-custom-controls" hidden>
+                <div class="control-sublabel" data-i18n="compression.customFormat">Custom format</div>
+                <div class="segmented compression-segmented" role="radiogroup" aria-label="Custom format" data-i18n-aria="compression.customFormatAria">
+                  <label class="segment">
+                    <input type="radio" name="compression-format" value="png">
+                    <span data-i18n="compression.png">PNG · lossless</span>
+                  </label>
+                  <label class="segment">
+                    <input type="radio" name="compression-format" value="jpeg">
+                    <span data-i18n="compression.jpeg">JPEG · lossy</span>
+                  </label>
+                </div>
+                <div id="compression-jpeg-quality" class="slider-control">
+                  <div class="slider-head">
+                    <label for="processing-jpeg-quality" data-i18n="compression.jpegQuality">JPEG quality</label>
+                    <span class="slider-value" id="value-jpeg_quality"></span>
+                  </div>
+                  <input type="range" id="processing-jpeg-quality" data-processing-field="jpeg_quality" min="50" max="100" step="1" value="95">
+                  <p class="control-hint" data-i18n="compression.jpegQualityHint">Higher quality keeps more detail and usually creates larger files.</p>
+                </div>
+              </div>
+            </section>
 
             <section class="editor-control-group" aria-labelledby="auto-crop-heading">
               <h3 id="auto-crop-heading" data-i18n="processing.autoCrop">Automatic cropping</h3>
@@ -537,6 +583,22 @@
       <button id="copy-cancel" class="button button-secondary button-compact" type="button" data-i18n="copy.cancel">Cancel</button>
       <button id="copy-all" class="button button-secondary button-compact" type="button" data-i18n="copy.copyAll">All other volumes</button>
       <button id="copy-selected" class="button button-primary button-compact" type="button"></button>
+    </div>
+  </dialog>
+
+  <dialog id="import-choice-dialog" class="dialog import-choice-dialog" aria-labelledby="import-choice-title">
+    <div class="dialog-header">
+      <h2 id="import-choice-title" data-i18n="importChoice.title">How should these folders be imported?</h2>
+    </div>
+    <div class="dialog-body">
+      <p class="dialog-text" data-i18n="importChoice.body">This folder could be one volume divided into chapters, or a series of separate volumes. Choose how Komi should import the dropped folders.</p>
+      <ul id="import-choice-paths" class="import-choice-paths"></ul>
+      <p class="import-choice-note" data-i18n="importChoice.appliesToAll">This choice applies to every folder in this drop.</p>
+    </div>
+    <div class="dialog-actions import-choice-actions">
+      <button id="import-choice-cancel" class="button button-secondary button-compact" type="button" data-i18n="importChoice.cancel">Cancel import</button>
+      <button id="import-choice-separate" class="button button-secondary button-compact" type="button" title="Each immediate subfolder becomes a separate volume" data-i18n-title="importChoice.separateHint" data-i18n="importChoice.separate">Separate volumes</button>
+      <button id="import-choice-chapters" class="button button-primary button-compact" type="button" title="Direct images first, then each chapter folder in one volume" data-i18n-title="importChoice.chaptersHint" data-i18n="importChoice.chapters">One volume with chapters</button>
     </div>
   </dialog>
 

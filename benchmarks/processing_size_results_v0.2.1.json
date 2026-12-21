@@ -1,0 +1,351 @@
+{
+  "description": "Synthetic ImageOps/benchmark pages, 3 per category; image bytes only (no archive wrapper).",
+  "before_engine": "Komi v0.2.0 processing.py + converter PNG compress_level=6",
+  "after_version": "0.2.1",
+  "settings": {
+    "auto_crop": false,
+    "auto_crop_tolerance": 12,
+    "auto_crop_safety": 4,
+    "crop_top": 2.0,
+    "crop_bottom": 2.0,
+    "crop_left": 2.0,
+    "crop_right": 2.0,
+    "brightness": 1.03,
+    "contrast": 1.04,
+    "gamma": 1.15,
+    "sharpness": 1.5,
+    "grayscale": false,
+    "output_margin": 0.0
+  },
+  "pages_per_category": 3,
+  "categories": {
+    "bilevel_png": {
+      "source_modes": [
+        "1"
+      ],
+      "total_source_bytes": 50638,
+      "old_v020_png_bytes": 84213,
+      "old_processed_modes": [
+        "RGB"
+      ],
+      "processed_pixels_equal_to_v020_baseline": true,
+      "new": {
+        "lossless": {
+          "image_bytes": 45405,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 0.8967
+        },
+        "smart": {
+          "image_bytes": 45405,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 0.8967
+        },
+        "custom_jpeg95": {
+          "image_bytes": 548791,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 10.8375
+        },
+        "custom_jpeg85": {
+          "image_bytes": 435372,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 8.5977
+        }
+      }
+    },
+    "color_jpeg": {
+      "source_modes": [
+        "RGB"
+      ],
+      "total_source_bytes": 659459,
+      "old_v020_png_bytes": 1728640,
+      "old_processed_modes": [
+        "RGB"
+      ],
+      "processed_pixels_equal_to_v020_baseline": true,
+      "new": {
+        "lossless": {
+          "image_bytes": 1684570,
+          "processed_modes": [
+            "RGB"
+          ],
+          "ratio_to_source": 2.5545
+        },
+        "smart": {
+          "image_bytes": 922043,
+          "processed_modes": [
+            "RGB"
+          ],
+          "ratio_to_source": 1.3982
+        },
+        "custom_jpeg95": {
+          "image_bytes": 922043,
+          "processed_modes": [
+            "RGB"
+          ],
+          "ratio_to_source": 1.3982
+        },
+        "custom_jpeg85": {
+          "image_bytes": 601852,
+          "processed_modes": [
+            "RGB"
+          ],
+          "ratio_to_source": 0.9126
+        }
+      }
+    },
+    "color_png": {
+      "source_modes": [
+        "RGB"
+      ],
+      "total_source_bytes": 819840,
+      "old_v020_png_bytes": 695359,
+      "old_processed_modes": [
+        "RGB"
+      ],
+      "processed_pixels_equal_to_v020_baseline": true,
+      "new": {
+        "lossless": {
+          "image_bytes": 649309,
+          "processed_modes": [
+            "RGB"
+          ],
+          "ratio_to_source": 0.792
+        },
+        "smart": {
+          "image_bytes": 649309,
+          "processed_modes": [
+            "RGB"
+          ],
+          "ratio_to_source": 0.792
+        },
+        "custom_jpeg95": {
+          "image_bytes": 836875,
+          "processed_modes": [
+            "RGB"
+          ],
+          "ratio_to_source": 1.0208
+        },
+        "custom_jpeg85": {
+          "image_bytes": 578085,
+          "processed_modes": [
+            "RGB"
+          ],
+          "ratio_to_source": 0.7051
+        }
+      }
+    },
+    "gray_jpeg": {
+      "source_modes": [
+        "L"
+      ],
+      "total_source_bytes": 618489,
+      "old_v020_png_bytes": 709223,
+      "old_processed_modes": [
+        "L"
+      ],
+      "processed_pixels_equal_to_v020_baseline": true,
+      "new": {
+        "lossless": {
+          "image_bytes": 669672,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 1.0828
+        },
+        "smart": {
+          "image_bytes": 799794,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 1.2931
+        },
+        "custom_jpeg95": {
+          "image_bytes": 799794,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 1.2931
+        },
+        "custom_jpeg85": {
+          "image_bytes": 540914,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 0.8746
+        }
+      }
+    },
+    "gray_palette_png": {
+      "source_modes": [
+        "P"
+      ],
+      "total_source_bytes": 361183,
+      "old_v020_png_bytes": 424808,
+      "old_processed_modes": [
+        "RGB"
+      ],
+      "processed_pixels_equal_to_v020_baseline": true,
+      "new": {
+        "lossless": {
+          "image_bytes": 274810,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 0.7609
+        },
+        "smart": {
+          "image_bytes": 274810,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 0.7609
+        },
+        "custom_jpeg95": {
+          "image_bytes": 722223,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 1.9996
+        },
+        "custom_jpeg85": {
+          "image_bytes": 518429,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 1.4354
+        }
+      }
+    },
+    "gray_png": {
+      "source_modes": [
+        "L"
+      ],
+      "total_source_bytes": 362778,
+      "old_v020_png_bytes": 294438,
+      "old_processed_modes": [
+        "L"
+      ],
+      "processed_pixels_equal_to_v020_baseline": true,
+      "new": {
+        "lossless": {
+          "image_bytes": 274113,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 0.7556
+        },
+        "smart": {
+          "image_bytes": 274113,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 0.7556
+        },
+        "custom_jpeg95": {
+          "image_bytes": 721816,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 1.9897
+        },
+        "custom_jpeg85": {
+          "image_bytes": 518283,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 1.4287
+        }
+      }
+    },
+    "gray_stored_as_rgb_png": {
+      "source_modes": [
+        "RGB"
+      ],
+      "total_source_bytes": 479755,
+      "old_v020_png_bytes": 424575,
+      "old_processed_modes": [
+        "RGB"
+      ],
+      "processed_pixels_equal_to_v020_baseline": true,
+      "new": {
+        "lossless": {
+          "image_bytes": 274515,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 0.5722
+        },
+        "smart": {
+          "image_bytes": 274515,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 0.5722
+        },
+        "custom_jpeg95": {
+          "image_bytes": 721940,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 1.5048
+        },
+        "custom_jpeg85": {
+          "image_bytes": 518431,
+          "processed_modes": [
+            "L"
+          ],
+          "ratio_to_source": 1.0806
+        }
+      }
+    },
+    "opaque_rgba_png": {
+      "source_modes": [
+        "RGBA"
+      ],
+      "total_source_bytes": 922936,
+      "old_v020_png_bytes": 767359,
+      "old_processed_modes": [
+        "RGBA"
+      ],
+      "processed_pixels_equal_to_v020_baseline": true,
+      "new": {
+        "lossless": {
+          "image_bytes": 649651,
+          "processed_modes": [
+            "RGB"
+          ],
+          "ratio_to_source": 0.7039
+        },
+        "smart": {
+          "image_bytes": 649651,
+          "processed_modes": [
+            "RGB"
+          ],
+          "ratio_to_source": 0.7039
+        },
+        "custom_jpeg95": {
+          "image_bytes": 836508,
+          "processed_modes": [
+            "RGB"
+          ],
+          "ratio_to_source": 0.9064
+        },
+        "custom_jpeg85": {
+          "image_bytes": 578112,
+          "processed_modes": [
+            "RGB"
+          ],
+          "ratio_to_source": 0.6264
+        }
+      }
+    }
+  }
+}

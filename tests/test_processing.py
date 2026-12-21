@@ -186,11 +186,8 @@ def test_auto_crop_safety_margin_expands_the_detected_box() -> None:
 
     assert tight.size == (30, 40)
     assert safe.size == (40, 50)
-    assert safe.getpixel((0, 0)) == (250, 250, 250) or safe.getpixel((0, 0)) == (
-        255,
-        255,
-        255,
-    )
+    assert safe.mode == "L"
+    assert safe.getpixel((0, 0)) == 255
 
 
 def test_auto_crop_blank_page_is_left_unchanged_and_noise_tolerance_matters() -> None:
@@ -233,10 +230,10 @@ def test_tone_controls_and_grayscale_use_predictable_neutral_operations() -> Non
     gamma_down = apply_processing(mid, ProcessingSettings(gamma=0.5))
     gray = apply_processing(_patterned_image(), ProcessingSettings(grayscale=True))
 
-    assert brighter.getpixel((0, 0))[0] > 128
-    assert darker.getpixel((0, 0))[0] < 128
-    assert gamma_up.getpixel((0, 0))[0] > 128
-    assert gamma_down.getpixel((0, 0))[0] < 128
+    assert brighter.getpixel((0, 0)) > 128
+    assert darker.getpixel((0, 0)) < 128
+    assert gamma_up.getpixel((0, 0)) > 128
+    assert gamma_down.getpixel((0, 0)) < 128
     assert gray.mode == "L"
     assert len(set(gray.tobytes())) > 2
 

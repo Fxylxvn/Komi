@@ -11,7 +11,9 @@ from core.scanner import (
     NoVolumesError,
     ScanError,
     UnsupportedStructureError,
+    contains_supported_images,
     discover_volume_directories,
+    has_direct_images,
     natural_sort_key,
     scan_volume,
 )
@@ -184,20 +186,92 @@ def test_corrupt_and_disguised_files_are_all_reported(
     assert "Unsupported image format GIF" in message
 
 
-def test_nested_image_directories_are_rejected(tmp_path: Path, make_image) -> None:
-    directory = tmp_path / "nested-volume"
-    make_image(directory / "001.jpg")
-    make_image(directory / "chapter 2" / "001.jpg")
+def test_direct_images_then_natural_chapters_then_natural_images_with_duplicate_names(
+    tmp_path: Path, make_image
+) -> None:
+    volume = tmp_path / "Berserk Vol 36"
+    make_image(volume / "cover 10.jpg")
+    make_image(volume / "cover 2.jpg")
+    for chapter, pages in (
+        ("10", ["001.jpg"]),
+        ("2", ["010.jpg", "2.jpg", "001.jpg"]),
+        ("1", ["10.png", "2.jpg"]),
+    ):
+        for page in pages:
+            make_image(
+                volume / chapter / page, mode="RGBA" if page.endswith(".png") else "RGB"
+            )
+    (volume / "empty chapter").mkdir()
+
+    scanned = scan_volume(volume)
+
+    assert [(image.chapter, image.source.name) for image in scanned.images] == [
+        (None, "cover 2.jpg"),
+        (None, "cover 10.jpg"),
+        ("1", "2.jpg"),
+        ("1", "10.png"),
+        ("2", "001.jpg"),
+        ("2", "2.jpg"),
+        ("2", "010.jpg"),
+        ("10", "001.jpg"),
+    ]
+    assert len({image.source for image in scanned.images}) == len(scanned.images) == 8
+    assert [image.chapter for image in scanned.images[:2]] == [None, None]
+    assert has_direct_images(volume) is True
+    assert contains_supported_images(volume) is True
+    assert has_direct_images(volume / "1") is True
+    assert contains_supported_images(volume / "empty chapter") is False
+
+
+def test_chapter_only_volume_preserves_the_user_example(
+    tmp_path: Path, make_image
+) -> None:
+    volume = tmp_path / "Berserk Vol 36"
+    make_image(volume / "361" / "001.jpg")
+    make_image(volume / "361" / "002.jpg")
+    make_image(volume / "362" / "001.jpg")
+    make_image(volume / "362" / "002.jpg")
+    make_image(volume / "363" / "001.jpg")
+
+    scanned = scan_volume(volume)
+
+    assert [(image.chapter, image.source.name) for image in scanned.images] == [
+        ("361", "001.jpg"),
+        ("361", "002.jpg"),
+        ("362", "001.jpg"),
+        ("362", "002.jpg"),
+        ("363", "001.jpg"),
+    ]
+    assert has_direct_images(volume) is False
+    assert contains_supported_images(volume) is True
+
+
+def test_deeper_nesting_inside_a_chapter_is_rejected(
+    tmp_path: Path, make_image
+) -> None:
+    deeper = tmp_path / "deeper-volume"
+    make_image(deeper / "chapter 2" / "extra" / "010.png", mode="RGBA")
 
     with pytest.raises(UnsupportedStructureError, match="chapter 2") as caught:
-        scan_volume(directory)
-
-    assert "Nested image directories are not supported" in str(caught.value)
-
-    deeper = tmp_path / "deeper-volume"
-    make_image(deeper / "volume 2" / "extra" / "010.png", mode="RGBA")
-    with pytest.raises(UnsupportedStructureError, match="volume 2"):
         scan_volume(deeper)
+
+    assert "Nested image directories inside chapter" in str(caught.value)
+    assert "chapter 2" in str(caught.value)
+
+
+def test_corrupt_image_inside_a_chapter_reports_its_relative_path(
+    tmp_path: Path, make_image
+) -> None:
+    volume = tmp_path / "chaptered"
+    make_image(volume / "361" / "001.jpg")
+    (volume / "361" / "002.jpg").write_bytes(b"not an image")
+
+    with pytest.raises(CorruptImageError) as caught:
+        scan_volume(volume)
+
+    assert [
+        path.relative_to(volume).as_posix() for path, _reason in caught.value.failures
+    ] == ["361/002.jpg"]
 
 
 def test_batch_discovery_uses_natural_order_and_excludes_output(tmp_path: Path) -> None:

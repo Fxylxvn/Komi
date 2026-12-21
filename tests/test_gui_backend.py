@@ -149,7 +149,7 @@ def test_series_import_auto_fills_empty_series_naturally_and_does_not_overwrite_
     ]
 
 
-def test_auto_import_handles_mixed_volume_and_series_paths(
+def test_auto_import_pauses_for_ambiguous_paths_and_can_continue_as_separate_volumes(
     tmp_path: Path, make_volume
 ) -> None:
     single = make_volume("Single Volume", root=tmp_path / "single")
@@ -158,14 +158,26 @@ def test_auto_import_handles_mixed_volume_and_series_paths(
     make_volume("Part 1", root=series)
     controller = _controller(tmp_path)
 
-    _import(controller, [str(single), str(series)], mode="auto")
+    _import(controller, [str(single)], mode="auto")
+    state = controller.start_import([str(series)], mode="auto")
+    assert state["importing"] is False
+    assert state["summary"]["volumes"] == 1
+    assert state["pending_import_choice"]["paths"] == ["Saga"]
+    events = controller.poll_events(0, state["version"])["events"]
+    assert any(event["kind"] == "import_choice_required" for event in events)
+    assert controller.is_busy() is False
+
+    state = controller.resolve_import_choice("separate")
+    assert state["pending_import_choice"] is None
+    assert state["importing"] is True
+    assert controller.wait_for_idle(15)
     state = controller.get_state()
 
     assert state["settings"]["series"] == "Saga"
     assert [entry["folder_name"] for entry in state["queue"]] == [
+        "Single Volume",
         "Part 1",
         "Part 2",
-        "Single Volume",
     ]
     assert len(state["queue"]) == 3
     assert state["summary"]["volumes"] == 3
@@ -194,7 +206,7 @@ def test_duplicate_paths_and_invalid_folders_are_rejected_without_crashing(
     not_a_folder.write_text("not a folder", encoding="utf-8")
     empty_folder = tmp_path / "empty"
     empty_folder.mkdir()
-    nested = tmp_path / "has nested images"
+    nested = tmp_path / "has chapters"
     make_image(nested / "root.jpg")
     make_image(nested / "chapter" / "001.jpg")
     _import(
@@ -203,17 +215,21 @@ def test_duplicate_paths_and_invalid_folders_are_rejected_without_crashing(
         mode="volumes",
     )
     state = controller.get_state()
-    assert state["summary"]["volumes"] == 1
+    # Add folder now treats a directory with chapter subfolders as one volume.
+    assert state["summary"]["volumes"] == 2
+    nested_entry = state["queue"][-1]
+    assert nested_entry["folder_name"] == "has chapters"
+    assert nested_entry["pages"] == 2
+    assert nested_entry["chapters"] == 1
     notices = _notices(controller)
     assert any("is not a folder" in notice["message"] for notice in notices)
     assert any(
         "contains no supported images" in notice["message"] for notice in notices
     )
-    assert any("Nested image directories" in notice["message"] for notice in notices)
     assert state["version"] >= state_version
 
 
-def test_single_folder_picker_does_not_treat_a_series_parent_as_a_volume(
+def test_add_folder_treats_a_parent_of_image_folders_as_one_volume_with_chapters(
     make_volume, tmp_path: Path
 ) -> None:
     parent = tmp_path / "Berserk"
@@ -222,11 +238,12 @@ def test_single_folder_picker_does_not_treat_a_series_parent_as_a_volume(
     controller.start_import([str(parent)], mode="volumes")
     assert controller.wait_for_idle(10)
 
-    assert controller.get_state()["summary"]["volumes"] == 0
-    assert any(
-        "looks like a series folder" in notice["message"]
-        for notice in _notices(controller)
-    )
+    state = controller.get_state()
+    assert state["summary"]["volumes"] == 1
+    entry = state["queue"][0]
+    assert entry["folder_name"] == "Berserk"
+    assert entry["pages"] == 3
+    assert entry["chapters"] == 1
 
 
 def test_queue_reorder_and_manual_numbering_use_the_shared_title_generator(
@@ -704,6 +721,15 @@ def test_native_drop_handler_accepts_only_actual_pywebview_paths(
             }
         }
     )
+    pending = controller.get_state()
+    assert pending["importing"] is False
+    assert pending["pending_import_choice"]["paths"] == ["Dropped Series"]
+    assert pending["queue"] == []
+    assert any(
+        event["kind"] == "import_choice_required"
+        for event in controller.poll_events(0, pending["version"])["events"]
+    )
+    api.resolve_import_choice("separate")
     assert controller.wait_for_idle(15)
     state = controller.get_state()
     assert state["settings"]["series"] == "Dropped Series"
@@ -739,6 +765,7 @@ def test_file_dialog_api_starts_imports_and_exposes_only_the_small_public_surfac
         "clear_queue",
         "set_volume_number",
         "reset_volume_numbers",
+        "resolve_import_choice",
         "get_volume_editor",
         "get_editor_thumbnail",
         "preview_processing",

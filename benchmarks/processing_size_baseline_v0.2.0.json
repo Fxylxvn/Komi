@@ -1,0 +1,262 @@
+{
+  "description": "Reference measurements collected with the v0.2.0 processing pipeline and PNG compress_level=6, before any v0.2.1 implementation change.",
+  "engine": "Komi v0.2.0 processing.py + converter PNG compress_level=6",
+  "pages_per_category": 3,
+  "settings": {
+    "auto_crop": false,
+    "auto_crop_tolerance": 12,
+    "auto_crop_safety": 4,
+    "crop_top": 2.0,
+    "crop_bottom": 2.0,
+    "crop_left": 2.0,
+    "crop_right": 2.0,
+    "brightness": 1.03,
+    "contrast": 1.04,
+    "gamma": 1.15,
+    "sharpness": 1.5,
+    "grayscale": false,
+    "output_margin": 0.0
+  },
+  "categories": {
+    "bilevel_png": {
+      "source_modes": [
+        "1"
+      ],
+      "old_processed_modes": [
+        "RGB"
+      ],
+      "total_source_bytes": 50638,
+      "total_old_png_bytes": 84213,
+      "pages": [
+        {
+          "source_name": "page 01.png",
+          "source_bytes": 11830,
+          "old_png_bytes": 20861,
+          "processed_rgba_sha256": "90f95f3836ea54f56c597bdbaf0a351ce24a700de7ff28854167e9dbe2269860"
+        },
+        {
+          "source_name": "page 02.png",
+          "source_bytes": 18961,
+          "old_png_bytes": 31168,
+          "processed_rgba_sha256": "e7e991c9a8116ed693f8ecfa9229a788ea44d0710f8648910f0fb353c889988f"
+        },
+        {
+          "source_name": "page 03.png",
+          "source_bytes": 19847,
+          "old_png_bytes": 32184,
+          "processed_rgba_sha256": "9746dc74fe34f2b677131d8dfa8cfaedbf0c954a438c1b27c1035fbc620d544e"
+        }
+      ]
+    },
+    "color_jpeg": {
+      "source_modes": [
+        "RGB"
+      ],
+      "old_processed_modes": [
+        "RGB"
+      ],
+      "total_source_bytes": 659459,
+      "total_old_png_bytes": 1728640,
+      "pages": [
+        {
+          "source_name": "page 01.jpeg",
+          "source_bytes": 173194,
+          "old_png_bytes": 420600,
+          "processed_rgba_sha256": "bc6c1b87991d519534844f34509013b4c57bf6f124f0c7e6da86987c4e9388fe"
+        },
+        {
+          "source_name": "page 02.jpeg",
+          "source_bytes": 227938,
+          "old_png_bytes": 621078,
+          "processed_rgba_sha256": "ec67e989270c049b70a62d49840a89d098c094fbde2eb2ac990b7af4cd47ae0a"
+        },
+        {
+          "source_name": "page 03.jpeg",
+          "source_bytes": 258327,
+          "old_png_bytes": 686962,
+          "processed_rgba_sha256": "d0be210576148ce91238fe575b4c0f3dd12b70453828d346ba39e460e634f162"
+        }
+      ]
+    },
+    "color_png": {
+      "source_modes": [
+        "RGB"
+      ],
+      "old_processed_modes": [
+        "RGB"
+      ],
+      "total_source_bytes": 819840,
+      "total_old_png_bytes": 695359,
+      "pages": [
+        {
+          "source_name": "page 01.png",
+          "source_bytes": 243986,
+          "old_png_bytes": 187443,
+          "processed_rgba_sha256": "71bbcfe6fdd1f807281042e8abf4ee71645622ca5cfbbb0000fbac27adf123ac"
+        },
+        {
+          "source_name": "page 02.png",
+          "source_bytes": 279957,
+          "old_png_bytes": 241322,
+          "processed_rgba_sha256": "564d50b4fad1c5cf820277f26a2de01a12618e887962afc81aa9e77b5856439c"
+        },
+        {
+          "source_name": "page 03.png",
+          "source_bytes": 295897,
+          "old_png_bytes": 266594,
+          "processed_rgba_sha256": "2aab7d43eb4164062b066125deb1922d07192429f3ec139ff1b9796fb1c2243a"
+        }
+      ]
+    },
+    "gray_jpeg": {
+      "source_modes": [
+        "L"
+      ],
+      "old_processed_modes": [
+        "L"
+      ],
+      "total_source_bytes": 618489,
+      "total_old_png_bytes": 709223,
+      "pages": [
+        {
+          "source_name": "page 01.jpeg",
+          "source_bytes": 159912,
+          "old_png_bytes": 176464,
+          "processed_rgba_sha256": "ddde44071282c1cd3e177760eeadda061bbaf8a966f4641b0e6f1069ff6c0b5f"
+        },
+        {
+          "source_name": "page 02.jpeg",
+          "source_bytes": 214812,
+          "old_png_bytes": 253450,
+          "processed_rgba_sha256": "d3590faf0d4cddbc6ec6fb65a37958d2ae9a664af2c8773501f6691bac46caa4"
+        },
+        {
+          "source_name": "page 03.jpeg",
+          "source_bytes": 243765,
+          "old_png_bytes": 279309,
+          "processed_rgba_sha256": "1d497be3e3b7d4a8a9dcedadd508f8f25d5731d2a699227cbc1fc64e05299c6a"
+        }
+      ]
+    },
+    "gray_palette_png": {
+      "source_modes": [
+        "P"
+      ],
+      "old_processed_modes": [
+        "RGB"
+      ],
+      "total_source_bytes": 361183,
+      "total_old_png_bytes": 424808,
+      "pages": [
+        {
+          "source_name": "page 01.png",
+          "source_bytes": 105469,
+          "old_png_bytes": 113668,
+          "processed_rgba_sha256": "6ac74d7a8943d473eca1adaea1d0c9d560ce63c1a3ca75235ad6f6eaa9b4dbca"
+        },
+        {
+          "source_name": "page 02.png",
+          "source_bytes": 125155,
+          "old_png_bytes": 151378,
+          "processed_rgba_sha256": "372c600199de24f75eed966985b5a721633dc17b4c333c1dc139ba50f61d666e"
+        },
+        {
+          "source_name": "page 03.png",
+          "source_bytes": 130559,
+          "old_png_bytes": 159762,
+          "processed_rgba_sha256": "265e74a0ab14e0e119b164e3a6ac8a5c1757ac0db5a348a88a429a74d8182f9c"
+        }
+      ]
+    },
+    "gray_png": {
+      "source_modes": [
+        "L"
+      ],
+      "old_processed_modes": [
+        "L"
+      ],
+      "total_source_bytes": 362778,
+      "total_old_png_bytes": 294438,
+      "pages": [
+        {
+          "source_name": "page 01.png",
+          "source_bytes": 104438,
+          "old_png_bytes": 77591,
+          "processed_rgba_sha256": "193c1176a01fa0c719478c8e47b74e0f800f880a059e6d265b0fdef49625548c"
+        },
+        {
+          "source_name": "page 02.png",
+          "source_bytes": 125359,
+          "old_png_bytes": 105652,
+          "processed_rgba_sha256": "63d37c3b40077336638d55e1c1c753b23d230d656cb2b10b7a78adb9f2e1fbf0"
+        },
+        {
+          "source_name": "page 03.png",
+          "source_bytes": 132981,
+          "old_png_bytes": 111195,
+          "processed_rgba_sha256": "635444e870db07b3bb27f0ff5f22a72c357732693e3a01a8127324b5b581e9a2"
+        }
+      ]
+    },
+    "gray_stored_as_rgb_png": {
+      "source_modes": [
+        "RGB"
+      ],
+      "old_processed_modes": [
+        "RGB"
+      ],
+      "total_source_bytes": 479755,
+      "total_old_png_bytes": 424575,
+      "pages": [
+        {
+          "source_name": "page 01.png",
+          "source_bytes": 138283,
+          "old_png_bytes": 113194,
+          "processed_rgba_sha256": "28dbf9d250f39a9677993067a283edb096769afb06acf80433072d741a692efb"
+        },
+        {
+          "source_name": "page 02.png",
+          "source_bytes": 165714,
+          "old_png_bytes": 151528,
+          "processed_rgba_sha256": "05e748c6c74b1cdb4271536993faedcedd946e12f03bbcc38a537a797aec11a7"
+        },
+        {
+          "source_name": "page 03.png",
+          "source_bytes": 175758,
+          "old_png_bytes": 159853,
+          "processed_rgba_sha256": "ba42e0b85fdc848e411299968540806d2f7358b2a9de8f33617a69ef06758649"
+        }
+      ]
+    },
+    "opaque_rgba_png": {
+      "source_modes": [
+        "RGBA"
+      ],
+      "old_processed_modes": [
+        "RGBA"
+      ],
+      "total_source_bytes": 922936,
+      "total_old_png_bytes": 767359,
+      "pages": [
+        {
+          "source_name": "page 01.png",
+          "source_bytes": 275389,
+          "old_png_bytes": 207523,
+          "processed_rgba_sha256": "cd78d3dac1ef99be58c4906824ca136bcdf89f70cb9f9d5f643a56d81d5c9ed4"
+        },
+        {
+          "source_name": "page 02.png",
+          "source_bytes": 314014,
+          "old_png_bytes": 265929,
+          "processed_rgba_sha256": "43184539f949e5ef3888cbf91d3d9469fbca9e0c82545bc9c7e462342f2e8d9f"
+        },
+        {
+          "source_name": "page 03.png",
+          "source_bytes": 333533,
+          "old_png_bytes": 293907,
+          "processed_rgba_sha256": "23138e1ace772ac123b6b9fc6e6c158d2dc214d7ce6eb5bf42f5b574990bdc8c"
+        }
+      ]
+    }
+  }
+}

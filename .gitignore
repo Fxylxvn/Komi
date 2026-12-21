@@ -1,6 +1,7 @@
 # Project-local environments and validation tools
 .venv/
 .tools/
+/diagnostics/
 
 # Python caches and coverage artifacts
 __pycache__/

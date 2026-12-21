@@ -1,4 +1,4 @@
-/* Komi v0.2.0 — offline vanilla JavaScript interface and pywebview bridge client. */
+/* Komi v0.2.1 — offline vanilla JavaScript interface and pywebview bridge client. */
 
 "use strict";
 
@@ -89,6 +89,7 @@
     "gamma",
     "sharpness",
     "output_margin",
+    "jpeg_quality",
   ];
   const PROCESSING_CROP_FIELDS = ["crop_top", "crop_bottom", "crop_left", "crop_right"];
   const PROCESSING_TOGGLE_FIELDS = ["auto_crop", "grayscale"];
@@ -109,7 +110,10 @@
     gamma: [0.2, 3],
     sharpness: [0, 2],
     output_margin: [0, 20],
+    jpeg_quality: [50, 100],
   };
+  const COMPRESSION_MODES = ["lossless", "smart", "custom"];
+  const COMPRESSION_FORMATS = ["png", "jpeg"];
 
   let state = null;
   let eventCursor = 0;
@@ -129,6 +133,7 @@
   let externalDragDepth = 0;
   let booted = false;
   let exitInProgress = false;
+  let importChoiceSubmitting = false;
   let editor = null;
   let editorOpening = false;
   let editorPreviewTimer = null;
@@ -281,7 +286,9 @@
   }
 
   function isBusy() {
-    return Boolean(state && (state.importing || state.converting));
+    return Boolean(
+      state && (state.importing || state.converting || state.pending_import_choice)
+    );
   }
 
   function findQueueEntry(id) {
@@ -345,6 +352,12 @@
       renderImportBanner();
       return;
     }
+    if (event.kind === "import_choice_required") {
+      if (!importChoiceSubmitting) {
+        showImportChoiceDialog(Array.isArray(event.paths) ? event.paths : []);
+      }
+      return;
+    }
     if (event.kind === "import_progress") {
       latestImport = {
         processed: Number(event.processed) || 0,
@@ -392,6 +405,13 @@
     renderConversionArea();
     renderResultBanner();
     renderSummary();
+    if (state.pending_import_choice) {
+      if (!$("import-choice-dialog").open && !importChoiceSubmitting) {
+        showImportChoiceDialog(state.pending_import_choice.paths || []);
+      }
+    } else if ($("import-choice-dialog").open) {
+      $("import-choice-dialog").close();
+    }
     if (editor) refreshEditorAfterState(previousLanguage);
     lastAppliedLanguage = state.settings.ui_language;
     $("app").setAttribute("aria-busy", "false");
@@ -457,8 +477,13 @@
         ? t("format.kepubNote")
         : t("format.cbzNote");
     const customProcessing = state.queue.some((entry) => entry.has_custom_processing);
+    const lossyProcessing = state.queue.some((entry) => entry.processing_lossy);
     $("quality-note-text").textContent = t(
-      customProcessing ? "quality.mixed" : "quality.original"
+      customProcessing
+        ? lossyProcessing
+          ? "quality.mixedLossy"
+          : "quality.mixedLossless"
+        : "quality.original"
     );
     $("quality-note").title = t("quality.noteTitle");
   }
@@ -691,6 +716,12 @@
     if (entry.has_custom_processing) {
       const flag = el("span", "book-flag is-processing");
       flag.append(createIcon("sliders-horizontal"), el("span", "", t("queue.customProcessing")));
+      flags.appendChild(flag);
+    }
+    if (entry.processing_lossy) {
+      const flag = el("span", "book-flag is-lossy");
+      flag.append(createIcon("info"), el("span", "", t("queue.lossyCompression")));
+      flag.title = t("queue.lossyCompressionHint");
       flags.appendChild(flag);
     }
     if (entry.has_page_edits) {
@@ -1387,6 +1418,43 @@
     });
   }
 
+  // Ambiguous drag-and-drop import choice
+
+  function showImportChoiceDialog(paths) {
+    const list = $("import-choice-paths");
+    list.replaceChildren();
+    for (const name of paths || []) list.appendChild(el("li", "", name));
+    const dialog = $("import-choice-dialog");
+    if (!dialog.open) dialog.showModal();
+  }
+
+  async function resolveImportChoice(choice) {
+    const dialog = $("import-choice-dialog");
+    if (dialog.open) dialog.close();
+    importChoiceSubmitting = true;
+    await enqueueApi("resolve_import_choice", choice);
+    importChoiceSubmitting = false;
+    if (state && state.pending_import_choice && !dialog.open) {
+      showImportChoiceDialog(state.pending_import_choice.paths || []);
+    }
+  }
+
+  function bindImportChoiceDialog() {
+    $("import-choice-chapters").addEventListener("click", () =>
+      resolveImportChoice("chapters")
+    );
+    $("import-choice-separate").addEventListener("click", () =>
+      resolveImportChoice("separate")
+    );
+    $("import-choice-cancel").addEventListener("click", () =>
+      resolveImportChoice("cancel")
+    );
+    $("import-choice-dialog").addEventListener("cancel", (event) => {
+      event.preventDefault();
+      resolveImportChoice("cancel");
+    });
+  }
+
   // Volume editor
 
   async function openVolumeEditor(id, trigger) {
@@ -1548,6 +1616,7 @@
 
   function formatProcessingValue(field, value) {
     if (field === "gamma") return Number(value).toFixed(2);
+    if (field === "jpeg_quality") return String(Math.round(Number(value)));
     if (field === "auto_crop_tolerance" || field === "auto_crop_safety") {
       return t("processing.pxValue", { value: Math.round(Number(value)) });
     }
@@ -1555,6 +1624,58 @@
       return t("processing.percentValue", { value: Math.round(Number(value) * 100) });
     }
     return t("processing.percentValue", { value: shortNumber(value) });
+  }
+
+  function editorCompressionHintKey(settings) {
+    if (settings.compression_mode === "smart") return "compression.smartHint";
+    if (settings.compression_mode === "custom") {
+      return settings.custom_format === "jpeg"
+        ? "compression.customJpegHint"
+        : "compression.customPngHint";
+    }
+    return "compression.losslessHint";
+  }
+
+  function editorCompressionIsLossy() {
+    if (!editor || !processingIsEnabled(editor.settings, editor.defaults)) return false;
+    if (editor.settings.compression_mode === "custom") {
+      return editor.settings.custom_format === "jpeg";
+    }
+    if (editor.settings.compression_mode === "smart") {
+      return editor.pages.some(
+        (page) => page.format === "JPEG" && !editor.excluded.has(page.index)
+      );
+    }
+    return false;
+  }
+
+  function refreshEditorCompressionChrome() {
+    if (!editor) return;
+    const settings = editor.settings;
+    const isCustom = settings.compression_mode === "custom";
+    const customJpeg = isCustom && settings.custom_format === "jpeg";
+    $("compression-custom-controls").hidden = !isCustom;
+    $("compression-jpeg-quality").hidden = !customJpeg;
+    $("compression-hint").textContent = t(editorCompressionHintKey(settings), {
+      quality: settings.jpeg_quality,
+    });
+    const reset = $("editor-reset-compression");
+    const defaults = editor.defaults;
+    const isDefault =
+      settings.compression_mode === defaults.compression_mode &&
+      settings.custom_format === defaults.custom_format &&
+      Number(settings.jpeg_quality) === Number(defaults.jpeg_quality);
+    reset.disabled = editor.applying || isDefault;
+    const resetLabel = t("compression.reset");
+    reset.title = resetLabel;
+    reset.setAttribute("aria-label", resetLabel);
+  }
+
+  function syncEditorCompressionControls() {
+    if (!editor) return;
+    setRadioGroup("compression-mode", editor.settings.compression_mode);
+    setRadioGroup("compression-format", editor.settings.custom_format);
+    refreshEditorCompressionChrome();
   }
 
   function validateEditorProcessing() {
@@ -1598,6 +1719,7 @@
       if (PROCESSING_TOGGLE_FIELDS.includes(field)) control.checked = Boolean(editor.settings[field]);
       else if (!editor.invalidFields.has(field)) control.value = String(editor.settings[field]);
     }
+    syncEditorCompressionControls();
     refreshEditorProcessingMeta();
   }
 
@@ -1629,13 +1751,39 @@
       if (validation.error) input.setAttribute("aria-invalid", "true");
       else input.removeAttribute("aria-invalid");
     }
-    const modeTitle = t(enabled ? "editor.processingEnabled" : "editor.processingDisabled");
-    const modeHint = t(enabled ? "editor.processingEnabledHint" : "editor.processingDisabledHint");
+    let modeTitleKey = "editor.processingDisabled";
+    let modeHintKey = "editor.processingDisabledHint";
+    if (enabled) {
+      if (editor.settings.compression_mode === "smart") {
+        modeTitleKey = "editor.processingEnabledSmart";
+        modeHintKey = "editor.processingEnabledSmartHint";
+      } else if (
+        editor.settings.compression_mode === "custom" &&
+        editor.settings.custom_format === "jpeg"
+      ) {
+        modeTitleKey = "editor.processingEnabledCustomJpeg";
+        modeHintKey = "editor.processingEnabledCustomJpegHint";
+      } else if (editor.settings.compression_mode === "custom") {
+        modeTitleKey = "editor.processingEnabledCustomPng";
+        modeHintKey = "editor.processingEnabledHint";
+      } else {
+        modeTitleKey = "editor.processingEnabled";
+        modeHintKey = "editor.processingEnabledHint";
+      }
+    }
+    const modeParams = { quality: editor.settings.jpeg_quality };
+    const modeTitle = t(modeTitleKey, modeParams);
+    const modeHint = t(modeHintKey, modeParams);
+    const lossy = editorCompressionIsLossy();
+    refreshEditorCompressionChrome();
     $("editor-mode-title").textContent = modeTitle;
     $("editor-mode-hint").textContent = modeHint;
     $("editor-mode-card").classList.toggle("is-processed", enabled);
+    $("editor-mode-card").classList.toggle("is-lossy", lossy);
+    $("editor-lossy-badge").hidden = !lossy;
     $("editor-mode-badge").textContent = modeTitle;
     $("editor-mode-badge").classList.toggle("is-processed", enabled);
+    $("editor-mode-badge").classList.toggle("is-lossy", lossy);
     const included = editorIncludedCount();
     $("editor-included-count").textContent = t("editor.includedCount", {
       included,
@@ -1691,9 +1839,20 @@
     const previousScroll = list.scrollTop;
     const fragment = document.createDocumentFragment();
     const coverIndex = editorEffectiveCover();
+    let previousChapter;
     editor.order.forEach((pageIndex, position) => {
       const info = editorPageInfo(pageIndex);
       if (!info) return;
+      const chapter = info.chapter || null;
+      if (chapter !== previousChapter) {
+        if (chapter !== null) {
+          const heading = el("div", "editor-chapter-heading", chapter);
+          heading.setAttribute("role", "presentation");
+          heading.title = t("editor.chapterHeadingAria", { name: chapter });
+          fragment.appendChild(heading);
+        }
+        previousChapter = chapter;
+      }
       const excluded = editor.excluded.has(pageIndex);
       const selected = editor.selectedIndex === pageIndex;
       const isCover = coverIndex === pageIndex;
@@ -2002,7 +2161,7 @@
       }
     }
     refreshEditorProcessingMeta();
-    if (changed) scheduleEditorPreview();
+    if (changed && field !== "jpeg_quality") scheduleEditorPreview();
   }
 
   function resetEditorProcessingField(field) {
@@ -2015,7 +2174,36 @@
       else control.value = String(editor.settings[field]);
     }
     refreshEditorProcessingMeta();
-    scheduleEditorPreview();
+    if (field !== "jpeg_quality") scheduleEditorPreview();
+  }
+
+  function handleEditorCompressionChange(event) {
+    if (!editor || editor.applying) return;
+    const control = event.target;
+    if (!(control instanceof HTMLInputElement) || !control.checked) return;
+    if (control.name === "compression-mode" && COMPRESSION_MODES.includes(control.value)) {
+      editor.settings.compression_mode = control.value;
+    } else if (
+      control.name === "compression-format" &&
+      COMPRESSION_FORMATS.includes(control.value)
+    ) {
+      editor.settings.custom_format = control.value;
+    } else {
+      return;
+    }
+    refreshEditorProcessingMeta();
+  }
+
+  function resetEditorCompression() {
+    if (!editor || editor.applying) return;
+    editor.settings.compression_mode = editor.defaults.compression_mode;
+    editor.settings.custom_format = editor.defaults.custom_format;
+    editor.settings.jpeg_quality = editor.defaults.jpeg_quality;
+    const quality = editorProcessingControl("jpeg_quality");
+    if (quality) quality.value = String(editor.settings.jpeg_quality);
+    editor.invalidFields.delete("jpeg_quality");
+    syncEditorCompressionControls();
+    refreshEditorProcessingMeta();
   }
 
   function focusEditorPageItem(pageIndex) {
@@ -2556,6 +2744,12 @@
     for (const button of document.querySelectorAll("#editor-view [data-reset-field]")) {
       button.addEventListener("click", () => resetEditorProcessingField(button.dataset.resetField));
     }
+    for (const radio of document.querySelectorAll(
+      '#editor-view input[name="compression-mode"], #editor-view input[name="compression-format"]'
+    )) {
+      radio.addEventListener("change", handleEditorCompressionChange);
+    }
+    $("editor-reset-compression").addEventListener("click", resetEditorCompression);
     const list = $("editor-page-list");
     list.addEventListener("click", onEditorPageClick);
     list.addEventListener("keydown", onEditorPageKeydown);
@@ -2713,6 +2907,7 @@
     bindQueueDrag();
     bindExternalDrag();
     bindCopyDialog();
+    bindImportChoiceDialog();
     bindEditorUi();
     bindDialogs();
 

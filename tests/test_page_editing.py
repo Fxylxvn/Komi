@@ -23,7 +23,11 @@ from core.converter import (
     convert,
 )
 from core.kepub import build_kepub, validate_kepub
-from core.processing import ProcessingSettings, apply_processing
+from core.processing import (
+    ProcessingSettings,
+    apply_processing,
+    encode_processed_image,
+)
 from core.scanner import Volume, scan_volume
 
 _OPF = "http://www.idpf.org/2007/opf"
@@ -91,9 +95,7 @@ def _processed_png(source: Path, settings: ProcessingSettings) -> bytes:
         opened.load()
         transformed = apply_processing(opened, settings)
     try:
-        buffer = BytesIO()
-        transformed.save(buffer, format="PNG", compress_level=6)
-        return buffer.getvalue()
+        return encode_processed_image(transformed, settings, "PNG").data
     finally:
         transformed.close()
 
@@ -343,7 +345,8 @@ def test_processed_staging_and_temporary_archive_are_removed_after_a_build_failu
     monkeypatch.setattr(converter, "build_cbz", fail_build)
     output = tmp_path / "out"
     selection = PageSelection(
-        order=(0, 1), processing=ProcessingSettings(auto_crop=True)
+        order=(0, 1),
+        processing=ProcessingSettings(auto_crop=True, brightness=1.05),
     )
 
     report = convert(_options(sample_volume, output, selection, output_format="cbz"))
