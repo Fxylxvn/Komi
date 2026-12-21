@@ -51,7 +51,9 @@ class CorruptImageError(ScanError):
             f"{_display_path(path, directory)}: {reason}" for path, reason in failures
         )
         super().__init__(
-            f"Corrupt or unsupported image files in '{directory}': {details}"
+            f"Corrupt or unsupported image files in '{directory}': {details}",
+            code="scan.corrupt_images",
+            params={"directory": directory, "details": details},
         )
 
 
@@ -105,15 +107,25 @@ def scan_volume(directory: Path) -> Volume:
     """Inspect all supported images directly inside one volume directory."""
     directory = Path(directory)
     if not directory.exists():
-        raise ScanError(f"Volume directory does not exist: '{directory}'.")
+        raise ScanError(
+            f"Volume directory does not exist: '{directory}'.",
+            code="scan.volume_missing",
+            params={"path": directory},
+        )
     if not directory.is_dir():
-        raise ScanError(f"Volume path is not a directory: '{directory}'.")
+        raise ScanError(
+            f"Volume path is not a directory: '{directory}'.",
+            code="scan.volume_not_directory",
+            params={"path": directory},
+        )
 
     try:
         entries = list(directory.iterdir())
     except OSError as exc:
         raise ScanError(
-            f"Could not read volume directory '{directory}': {exc}"
+            f"Could not read volume directory '{directory}': {exc}",
+            code="scan.volume_unreadable",
+            params={"path": directory, "message": str(exc)},
         ) from exc
 
     nested_images = _find_nested_image_directories(directory, entries)
@@ -121,7 +133,9 @@ def scan_volume(directory: Path) -> Volume:
         listed = ", ".join(str(path) for path in nested_images)
         raise UnsupportedStructureError(
             f"Nested image directories are not supported in volume '{directory}': "
-            f"{listed}. Keep every page directly inside the volume directory."
+            f"{listed}. Keep every page directly inside the volume directory.",
+            code="scan.nested_image_dirs",
+            params={"path": directory, "directories": listed},
         )
 
     image_paths = _sorted_paths(
@@ -132,7 +146,12 @@ def scan_volume(directory: Path) -> Volume:
     if not image_paths:
         raise EmptyVolumeError(
             f"Volume directory '{directory}' contains no supported images "
-            f"({', '.join(sorted(SUPPORTED_SUFFIXES))})."
+            f"({', '.join(sorted(SUPPORTED_SUFFIXES))}).",
+            code="scan.empty_volume",
+            params={
+                "path": directory,
+                "formats": ", ".join(sorted(SUPPORTED_SUFFIXES)),
+            },
         )
 
     images: list[ImageInfo] = []
@@ -187,16 +206,26 @@ def discover_volume_directories(
     """
     source_root = Path(source_root)
     if not source_root.exists():
-        raise ScanError(f"Source directory does not exist: '{source_root}'.")
+        raise ScanError(
+            f"Source directory does not exist: '{source_root}'.",
+            code="scan.source_missing",
+            params={"path": source_root},
+        )
     if not source_root.is_dir():
-        raise ScanError(f"Source path is not a directory: '{source_root}'.")
+        raise ScanError(
+            f"Source path is not a directory: '{source_root}'.",
+            code="scan.source_not_directory",
+            params={"path": source_root},
+        )
 
     excluded = Path(exclude).resolve(strict=False) if exclude is not None else None
     try:
         candidates = [entry for entry in source_root.iterdir() if _is_dir(entry)]
     except OSError as exc:
         raise ScanError(
-            f"Could not read source directory '{source_root}': {exc}"
+            f"Could not read source directory '{source_root}': {exc}",
+            code="scan.source_unreadable",
+            params={"path": source_root, "message": str(exc)},
         ) from exc
 
     volumes: list[Path] = []
@@ -207,7 +236,9 @@ def discover_volume_directories(
     if not volumes:
         raise NoVolumesError(
             f"No volume subdirectories found in '{source_root}'. "
-            "Batch mode expects immediate subdirectories, one per volume."
+            "Batch mode expects immediate subdirectories, one per volume.",
+            code="scan.no_volumes",
+            params={"path": source_root},
         )
     return volumes
 
@@ -242,7 +273,9 @@ def _find_nested_image_directories(directory: Path, entries: list[Path]) -> list
 def _contains_image(directory: Path, volume_directory: Path) -> bool:
     def raise_walk_error(error: OSError) -> None:
         raise ScanError(
-            f"Could not inspect nested directory under '{volume_directory}': {error}"
+            f"Could not inspect nested directory under '{volume_directory}': {error}",
+            code="scan.nested_inspection_failed",
+            params={"path": volume_directory, "message": str(error)},
         ) from error
 
     for root, directories, files in os.walk(directory, onerror=raise_walk_error):

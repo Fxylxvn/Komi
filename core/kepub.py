@@ -83,11 +83,14 @@ def build_kepub(
     metadata: BookMetadata,
     direction: str,
     progress: Callable[[int, int], None] | None = None,
+    *,
+    cover_index: int = 0,
 ) -> None:
     """Write an image-only EPUB 3 Fixed Layout publication."""
     if not volume.images:
         raise ValueError("Cannot build an EPUB from a volume with no images.")
     _check_direction(direction)
+    _check_cover_index(cover_index, len(volume.images), ValueError)
 
     total = len(volume.images)
     width = max(4, len(str(total)))
@@ -103,7 +106,7 @@ def build_kepub(
         add_bytes(
             archive,
             PACKAGE_PATH,
-            _package_document(metadata, direction, volume).encode("utf-8"),
+            _package_document(metadata, direction, volume, cover_index).encode("utf-8"),
             zipfile.ZIP_DEFLATED,
         )
         add_bytes(
@@ -140,12 +143,15 @@ def validate_kepub(
     volume: Volume,
     metadata: BookMetadata,
     direction: str,
+    *,
+    cover_index: int = 0,
 ) -> None:
     """Validate the publication structure against the inspected source volume."""
     _check_direction(direction)
     total = len(volume.images)
     if total == 0:
         raise ArchiveValidationError("Cannot validate an empty volume.")
+    _check_cover_index(cover_index, total, ArchiveValidationError)
     width = max(4, len(str(total)))
     image_paths = image_entry_paths(volume)
     page_paths = [
@@ -208,7 +214,15 @@ def validate_kepub(
                 )
 
             _validate_container(archive)
-            _validate_package(archive, volume, metadata, direction, width, image_paths)
+            _validate_package(
+                archive,
+                volume,
+                metadata,
+                direction,
+                width,
+                image_paths,
+                cover_index,
+            )
             _validate_navigation(archive, width)
             _validate_pages(archive, volume, metadata, width, image_paths)
     except ArchiveValidationError:
@@ -220,6 +234,19 @@ def validate_kepub(
 def _check_direction(direction: str) -> None:
     if direction not in ("rtl", "ltr"):
         raise ValueError("Reading direction must be 'rtl' or 'ltr'.")
+
+
+def _check_cover_index(
+    cover_index: int, total: int, error_type: type[Exception]
+) -> None:
+    if (
+        isinstance(cover_index, bool)
+        or not isinstance(cover_index, int)
+        or not 0 <= cover_index < total
+    ):
+        raise error_type(
+            f"Cover index must be between 0 and {total - 1}; got {cover_index!r}."
+        )
 
 
 def _page_document(
@@ -274,7 +301,12 @@ def _navigation_document(metadata: BookMetadata) -> str:
 """
 
 
-def _package_document(metadata: BookMetadata, direction: str, volume: Volume) -> str:
+def _package_document(
+    metadata: BookMetadata,
+    direction: str,
+    volume: Volume,
+    cover_index: int = 0,
+) -> str:
     total = len(volume.images)
     width = max(4, len(str(total)))
     manifest_lines = [
@@ -288,7 +320,7 @@ def _package_document(metadata: BookMetadata, direction: str, volume: Volume) ->
             'media-type="application/xhtml+xml" properties="svg"/>'
         )
     for index, image in enumerate(volume.images, start=1):
-        properties = ' properties="cover-image"' if index == 1 else ""
+        properties = ' properties="cover-image"' if index == cover_index + 1 else ""
         manifest_lines.append(
             f'    <item id="image-{index:0{width}d}" '
             f'href="images/image_{index:0{width}d}.{image.extension}" '
@@ -299,7 +331,7 @@ def _package_document(metadata: BookMetadata, direction: str, volume: Volume) ->
         f'    <itemref idref="page-{index:0{width}d}"/>'
         for index in range(1, total + 1)
     ]
-    cover_id = f"image-{1:0{width}d}"
+    cover_id = f"image-{cover_index + 1:0{width}d}"
     manifest_xml = "\n".join(manifest_lines)
     spine_xml = "\n".join(spine_lines)
     return f"""<?xml version="1.0" encoding="utf-8"?>
@@ -376,6 +408,7 @@ def _validate_package(
     direction: str,
     width: int,
     image_paths: tuple[str, ...],
+    cover_index: int = 0,
 ) -> None:
     total = len(volume.images)
     root = _parse_xml(archive, PACKAGE_PATH)
@@ -486,7 +519,7 @@ def _validate_package(
             manifest_by_id[image_id],
             f"images/image_{index:0{width}d}.{image.extension}",
             image.media_type,
-            {"cover-image"} if index == 1 else set(),
+            {"cover-image"} if index == cover_index + 1 else set(),
         )
 
     cover_items = [
@@ -494,7 +527,7 @@ def _validate_package(
         for item in items
         if "cover-image" in (item.get("properties") or "").split()
     ]
-    cover_id = f"image-{1:0{width}d}"
+    cover_id = f"image-{cover_index + 1:0{width}d}"
     if len(cover_items) != 1 or cover_items[0].get("id") != cover_id:
         raise ArchiveValidationError("Exactly one cover-image declaration is required.")
     legacy_cover = [meta for meta in metas if meta.get("name") == "cover"]

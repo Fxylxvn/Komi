@@ -57,7 +57,9 @@ def validate_metadata_values(
     if not _LANGUAGE_TAG.fullmatch(language):
         raise InvalidMetadataError(
             "Language must be a BCP 47 tag such as 'pl', 'en', or 'ja-JP'; "
-            f"got {language!r}."
+            f"got {language!r}.",
+            code="validation.language_tag",
+            params={"language": language},
         )
     return series, author, language
 
@@ -65,25 +67,39 @@ def validate_metadata_values(
 def validate_text(value: str, field_name: str) -> str:
     """Reject empty values and characters that XML 1.0 cannot represent."""
     if not isinstance(value, str):
-        raise InvalidMetadataError(f"{field_name} must be text.")
+        raise InvalidMetadataError(
+            f"{field_name} must be text.",
+            code="validation.text_required",
+            params={"field": field_name},
+        )
     _check_xml_characters(value, field_name, InvalidMetadataError)
     value = value.strip()
     if not value:
-        raise InvalidMetadataError(f"{field_name} must not be empty.")
+        raise InvalidMetadataError(
+            f"{field_name} must not be empty.",
+            code="validation.field_required",
+            params={"field": field_name},
+        )
     return value
 
 
 def validate_title_template(template: str) -> None:
     """Allow only the ``series`` and ``volume`` replacement fields."""
     if not isinstance(template, str) or not template.strip():
-        raise InvalidTitleTemplateError("Title template must not be empty.")
+        raise InvalidTitleTemplateError(
+            "Title template must not be empty.", code="validation.template_empty"
+        )
     _check_xml_characters(template, "Title template", InvalidTitleTemplateError)
 
     used_fields: set[str] = set()
     try:
         parsed = list(Formatter().parse(template))
     except ValueError as exc:
-        raise InvalidTitleTemplateError(f"Invalid title template: {exc}") from exc
+        raise InvalidTitleTemplateError(
+            f"Invalid title template: {exc}",
+            code="validation.template_invalid",
+            params={"detail": exc},
+        ) from exc
 
     for _literal, field_name, format_spec, conversion in parsed:
         if field_name is None:
@@ -91,28 +107,36 @@ def validate_title_template(template: str) -> None:
         if field_name not in _ALLOWED_BOOK_FIELDS:
             raise InvalidTitleTemplateError(
                 f"Unsupported title field '{{{field_name}}}'. "
-                "Only {series} and {volume} are allowed."
+                "Only {series} and {volume} are allowed.",
+                code="validation.template_unsupported_field",
+                params={"field": field_name},
             )
         if conversion:
             raise InvalidTitleTemplateError(
-                f"Conversions such as '!{conversion}' are not supported in title templates."
+                f"Conversions such as '!{conversion}' are not supported in title templates.",
+                code="validation.template_conversion",
+                params={"conversion": conversion},
             )
         if format_spec and ("{" in format_spec or "}" in format_spec):
             raise InvalidTitleTemplateError(
-                "Nested replacement fields in format specifiers are not supported."
+                "Nested replacement fields in format specifiers are not supported.",
+                code="validation.template_nested_fields",
             )
         used_fields.add(field_name)
 
     if not used_fields:
         raise InvalidTitleTemplateError(
-            "Title template must contain {series}, {volume}, or both."
+            "Title template must contain {series}, {volume}, or both.",
+            code="validation.template_no_fields",
         )
 
     try:
         _render_title(template, "Sample Series", 1)
     except (KeyError, IndexError, ValueError) as exc:
         raise InvalidTitleTemplateError(
-            f"Invalid title template format: {exc}"
+            f"Invalid title template format: {exc}",
+            code="validation.template_invalid_format",
+            params={"detail": exc},
         ) from exc
 
 
@@ -138,9 +162,14 @@ def create_book_metadata(
     """Create metadata for one publication, including a fresh UUID by default."""
     series, author, language = validate_metadata_values(series, author, language)
     if isinstance(volume, bool) or not isinstance(volume, int) or volume < 1:
-        raise InvalidMetadataError("Volume number must be a positive integer.")
+        raise InvalidMetadataError(
+            "Volume number must be a positive integer.",
+            code="validation.volume_positive",
+        )
     if not isinstance(title_template, str):
-        raise InvalidTitleTemplateError("Title template must be text.")
+        raise InvalidTitleTemplateError(
+            "Title template must be text.", code="validation.template_text"
+        )
     validate_title_template(title_template)
     title = validate_text(
         _render_title(title_template, series, volume), "Generated title"
@@ -149,7 +178,10 @@ def create_book_metadata(
     if modified is None:
         modified_time = datetime.now(timezone.utc).replace(microsecond=0)
     elif modified.tzinfo is None:
-        raise InvalidMetadataError("Modification timestamp must include a timezone.")
+        raise InvalidMetadataError(
+            "Modification timestamp must include a timezone.",
+            code="validation.modified_timezone",
+        )
     else:
         modified_time = modified.astimezone(timezone.utc).replace(microsecond=0)
 
@@ -226,7 +258,13 @@ def _check_xml_characters(
         if not valid:
             raise error_type(
                 f"{field_name} contains a character that XML 1.0 cannot represent "
-                f"(U+{codepoint:04X} at position {position + 1})."
+                f"(U+{codepoint:04X} at position {position + 1}).",
+                code="validation.invalid_xml_character",
+                params={
+                    "field": field_name,
+                    "codepoint": f"U+{codepoint:04X}",
+                    "position": position + 1,
+                },
             )
 
 

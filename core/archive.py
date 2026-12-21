@@ -143,7 +143,9 @@ def verify_images(
             for current, (source, archive_name) in enumerate(images, start=1):
                 if archive_name not in names:
                     raise VerificationError(
-                        f"Cannot verify page {current}: archive entry '{archive_name}' is missing."
+                        f"Cannot verify page {current}: archive entry '{archive_name}' is missing.",
+                        code="verify.missing_entry",
+                        params={"page": current, "archive_name": archive_name},
                     )
                 source_digest = sha256_file(source)
                 with archive.open(archive_name) as archived_stream:
@@ -151,11 +153,21 @@ def verify_images(
                 if source_digest != archived_digest:
                     raise VerificationError(
                         f"SHA-256 mismatch on page {current}: '{source}' does not match "
-                        f"archived entry '{archive_name}'."
+                        f"archived entry '{archive_name}'.",
+                        code="verify.mismatch",
+                        params={
+                            "page": current,
+                            "source": source,
+                            "archive_name": archive_name,
+                        },
                     )
                 if progress is not None:
                     progress(current, total)
     except VerificationError:
         raise
     except (OSError, RuntimeError, zipfile.BadZipFile) as exc:
-        raise VerificationError(f"Could not verify '{archive_path}': {exc}") from exc
+        raise VerificationError(
+            f"Could not verify '{archive_path}': {exc}",
+            code="verify.failed",
+            params={"path": archive_path, "message": str(exc)},
+        ) from exc

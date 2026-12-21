@@ -19,6 +19,7 @@ def test_missing_settings_file_returns_defaults_without_a_warning(
 
     assert preferences == Preferences()
     assert preferences.theme == "dark"
+    assert preferences.ui_language == "en"
     assert preferences.language == "pl"
     assert preferences.title_template == DEFAULT_TITLE_TEMPLATE
     assert preferences.output_format == "kepub"
@@ -32,6 +33,7 @@ def test_valid_preferences_round_trip_through_json(tmp_path: Path) -> None:
     path = tmp_path / "nested" / "settings.json"
     original = Preferences(
         theme="light",
+        ui_language="pl",
         output_format="cbz",
         direction="ltr",
         language="ja",
@@ -49,6 +51,7 @@ def test_valid_preferences_round_trip_through_json(tmp_path: Path) -> None:
     data = json.loads(path.read_text(encoding="utf-8"))
     assert set(data) == {
         "theme",
+        "ui_language",
         "output_format",
         "direction",
         "language",
@@ -83,6 +86,7 @@ def test_invalid_fields_are_reset_individually_and_valid_fields_are_kept(
         json.dumps(
             {
                 "theme": "light",
+                "ui_language": "de",
                 "output_format": "cbz",
                 "direction": "sideways",
                 "language": "not a valid tag",
@@ -99,6 +103,7 @@ def test_invalid_fields_are_reset_individually_and_valid_fields_are_kept(
     preferences, warning = load_preferences(path)
 
     assert preferences.theme == "light"
+    assert preferences.ui_language == "en"
     assert preferences.output_format == "cbz"
     assert preferences.last_output_directory == "C:/Books"
     assert preferences.open_output_after is True

@@ -9,6 +9,7 @@ import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .i18n import DEFAULT_UI_LANGUAGE, SUPPORTED_UI_LANGUAGES
 from .metadata import (
     DEFAULT_LANGUAGE,
     DEFAULT_TITLE_TEMPLATE,
@@ -28,6 +29,7 @@ class Preferences:
     """Preferences persisted between launches; queues and metadata are not included."""
 
     theme: str = "dark"
+    ui_language: str = DEFAULT_UI_LANGUAGE
     output_format: str = "kepub"
     direction: str = "rtl"
     language: str = DEFAULT_LANGUAGE
@@ -133,6 +135,8 @@ def save_preferences(preferences: Preferences, path: Path | None = None) -> None
 def _valid_preference(key: str, value: object) -> bool:
     if key == "theme":
         return isinstance(value, str) and value in THEMES
+    if key == "ui_language":
+        return isinstance(value, str) and value in SUPPORTED_UI_LANGUAGES
     if key == "output_format":
         return isinstance(value, str) and value in OUTPUT_FORMATS
     if key == "direction":

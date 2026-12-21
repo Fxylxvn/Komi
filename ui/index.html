@@ -19,47 +19,47 @@
         </svg>
         <span class="brand-word">Komi</span>
       </div>
-      <button id="open-app-settings" class="icon-button" type="button" aria-label="Application settings" title="Settings">
+      <button id="open-app-settings" class="icon-button" type="button" aria-label="Application settings" title="Settings" data-i18n-aria="toolbar.settingsAria" data-i18n-title="toolbar.settingsTitle">
         <span class="icon icon-settings" aria-hidden="true"></span>
       </button>
     </header>
 
     <main class="workspace">
-      <section class="queue-pane" aria-label="Volume queue">
+      <section class="queue-pane" aria-label="Volume queue" data-i18n-aria="queue.listLabel">
         <div id="empty-state" class="empty-state">
           <div class="empty-icon" aria-hidden="true"><span class="icon icon-folders"></span></div>
-          <h1>Add your manga</h1>
-          <p class="empty-copy">Drop folders here, or browse your computer.</p>
+          <h1 data-i18n="empty.title">Add your manga</h1>
+          <p class="empty-copy" data-i18n="empty.copy">Drop folders here, or browse your computer.</p>
           <div class="empty-actions">
-            <button id="empty-add" class="button button-primary" type="button" data-action="add-volumes" disabled>Add folder</button>
-            <button id="empty-series" class="button button-secondary" type="button" data-action="import-series" disabled>Import series</button>
+            <button id="empty-add" class="button button-primary" type="button" data-action="add-volumes" disabled data-i18n="empty.addFolder">Add folder</button>
+            <button id="empty-series" class="button button-secondary" type="button" data-action="import-series" disabled data-i18n="empty.importSeries">Import series</button>
           </div>
-          <p class="empty-hint">Use <strong>Import series</strong> for a folder that contains your volume folders.</p>
+          <p class="empty-hint"><strong data-i18n="empty.importSeries">Import series</strong><span data-i18n="empty.seriesHintTail"> adds every immediate volume folder from a parent folder.</span></p>
         </div>
 
         <div id="queue-view" class="queue-view" hidden>
           <div class="queue-header">
             <div class="queue-title">
-              <h1>Volumes</h1>
+              <h1 data-i18n="queue.title">Volumes</h1>
               <span id="volume-count" class="queue-count"></span>
             </div>
             <div class="queue-actions">
-              <button class="text-button" type="button" data-action="add-volumes" title="Add one or more folders, one volume per folder" disabled>
-                <span class="icon icon-folder-plus" aria-hidden="true"></span><span>Add folder</span>
+              <button class="text-button" type="button" data-action="add-volumes" title="Add one or more folders, one volume per folder" data-i18n-title="queue.addFolderTitle" disabled>
+                <span class="icon icon-folder-plus" aria-hidden="true"></span><span data-i18n="queue.addFolder">Add folder</span>
               </button>
-              <button class="text-button" type="button" data-action="import-series" title="Import a parent folder; each immediate subfolder becomes a volume" disabled>
-                <span class="icon icon-folders" aria-hidden="true"></span><span>Import series</span>
+              <button class="text-button" type="button" data-action="import-series" title="Import a parent folder; each immediate subfolder becomes a volume" data-i18n-title="queue.importSeriesTitle" disabled>
+                <span class="icon icon-folders" aria-hidden="true"></span><span data-i18n="queue.importSeries">Import series</span>
               </button>
-              <button id="clear-all" class="text-button text-button-danger" type="button" title="Remove every volume from the queue" disabled>
-                <span class="icon icon-trash" aria-hidden="true"></span><span>Clear all</span>
+              <button id="clear-all" class="text-button text-button-danger" type="button" title="Remove every volume from the queue" data-i18n-title="queue.clearAllTitle" disabled>
+                <span class="icon icon-trash" aria-hidden="true"></span><span data-i18n="queue.clearAll">Clear all</span>
               </button>
             </div>
           </div>
           <div id="numbering-note" class="numbering-note" hidden>
-            <span>Custom volume numbers stay fixed when you reorder.</span>
-            <button id="reset-numbering" class="link-button" type="button">Use automatic numbering</button>
+            <span data-i18n="queue.numberingNote">Custom volume numbers stay fixed when you reorder.</span>
+            <button id="reset-numbering" class="link-button" type="button" data-i18n="queue.resetNumbering">Use automatic numbering</button>
           </div>
-          <div id="volume-list" class="volume-list" role="list" aria-label="Volumes"></div>
+          <div id="volume-list" class="volume-list" role="list" aria-label="Volumes" data-i18n-aria="queue.listLabel"></div>
         </div>
 
         <div id="import-banner" class="import-banner" role="status" hidden>
@@ -68,80 +68,80 @@
         </div>
       </section>
 
-      <aside class="settings-panel" aria-label="Conversion settings">
+      <aside class="settings-panel" aria-label="Conversion settings" data-i18n-aria="settings.panelAria">
         <div class="panel-heading">
-          <h2>Conversion</h2>
+          <h2 data-i18n="settings.heading">Conversion</h2>
         </div>
-        <fieldset id="conversion-fields" class="settings-fields" aria-label="Conversion settings">
+        <fieldset id="conversion-fields" class="settings-fields" aria-label="Conversion settings" data-i18n-aria="settings.fieldsAria">
           <section class="settings-section" aria-labelledby="metadata-heading">
-            <h3 id="metadata-heading">Metadata</h3>
+            <h3 id="metadata-heading" data-i18n="settings.metadata">Metadata</h3>
             <div class="field">
-              <label for="series">Series</label>
-              <input id="series" type="text" maxlength="500" placeholder="e.g. Berserk" autocomplete="off" spellcheck="false" aria-describedby="series-error">
+              <label for="series" data-i18n="settings.series">Series</label>
+              <input id="series" type="text" maxlength="500" placeholder="e.g. Berserk" data-i18n-placeholder="settings.seriesPlaceholder" autocomplete="off" spellcheck="false" aria-describedby="series-error">
               <p id="series-error" class="field-error" hidden></p>
             </div>
             <div class="field">
-              <label for="author">Author</label>
-              <input id="author" type="text" maxlength="500" placeholder="Author name" autocomplete="off" spellcheck="false" aria-describedby="author-error">
+              <label for="author" data-i18n="settings.author">Author</label>
+              <input id="author" type="text" maxlength="500" placeholder="Author name" data-i18n-placeholder="settings.authorPlaceholder" autocomplete="off" spellcheck="false" aria-describedby="author-error">
               <p id="author-error" class="field-error" hidden></p>
             </div>
             <div class="field">
-              <label for="language-select">Language</label>
+              <label for="language-select" data-i18n="settings.language">Language</label>
               <div class="select-wrap">
                 <select id="language-select">
-                  <option value="pl">Polish</option>
-                  <option value="en">English</option>
-                  <option value="ja">Japanese</option>
-                  <option value="de">German</option>
-                  <option value="fr">French</option>
-                  <option value="es">Spanish</option>
-                  <option value="it">Italian</option>
-                  <option value="custom">Custom…</option>
+                  <option value="pl" data-i18n="language.pl">Polish</option>
+                  <option value="en" data-i18n="language.en">English</option>
+                  <option value="ja" data-i18n="language.ja">Japanese</option>
+                  <option value="de" data-i18n="language.de">German</option>
+                  <option value="fr" data-i18n="language.fr">French</option>
+                  <option value="es" data-i18n="language.es">Spanish</option>
+                  <option value="it" data-i18n="language.it">Italian</option>
+                  <option value="custom" data-i18n="settings.languageCustom">Custom…</option>
                 </select>
                 <span class="icon icon-chevron-down select-chevron" aria-hidden="true"></span>
               </div>
-              <input id="language-custom" type="text" maxlength="64" placeholder="e.g. pt-BR" autocomplete="off" spellcheck="false" aria-label="Custom language tag" aria-describedby="language-custom-error" hidden>
+              <input id="language-custom" type="text" maxlength="64" placeholder="e.g. pt-BR" data-i18n-placeholder="settings.languageCustomPlaceholder" autocomplete="off" spellcheck="false" aria-label="Custom language tag" data-i18n-aria="settings.languageCustomAria" aria-describedby="language-custom-error" hidden>
               <p id="language-custom-error" class="field-error" hidden></p>
             </div>
           </section>
 
           <section class="settings-section" aria-labelledby="numbering-heading">
-            <h3 id="numbering-heading">Numbering</h3>
+            <h3 id="numbering-heading" data-i18n="settings.numbering">Numbering</h3>
             <div class="field">
-              <label for="start-volume">Starting volume</label>
+              <label for="start-volume" data-i18n="settings.startVolume">Starting volume</label>
               <input id="start-volume" type="number" min="1" step="1" inputmode="numeric" aria-describedby="start-volume-error">
               <p id="start-volume-error" class="field-error" hidden></p>
             </div>
             <div class="field">
-              <label for="title-template">Title template</label>
+              <label for="title-template" data-i18n="settings.titleTemplate">Title template</label>
               <input id="title-template" type="text" maxlength="500" autocomplete="off" spellcheck="false" aria-describedby="title-template-error title-preview">
               <p id="title-template-error" class="field-error" hidden></p>
               <div class="title-preview" aria-live="polite">
-                <span class="preview-label">Preview</span>
+                <span class="preview-label" data-i18n="settings.preview">Preview</span>
                 <span id="title-preview" class="preview-value is-empty"></span>
               </div>
             </div>
           </section>
 
           <section class="settings-section" aria-labelledby="reading-heading">
-            <h3 id="reading-heading">Reading</h3>
-            <div class="segmented" role="radiogroup" aria-label="Reading direction">
+            <h3 id="reading-heading" data-i18n="settings.reading">Reading</h3>
+            <div class="segmented" role="radiogroup" aria-label="Reading direction" data-i18n-aria="settings.directionAria">
               <label class="segment">
                 <input type="radio" name="direction" value="rtl">
-                <span>Right to left</span><span class="segment-code">RTL</span>
+                <span data-i18n="settings.rtl">Right to left</span><span class="segment-code">RTL</span>
               </label>
               <label class="segment">
                 <input type="radio" name="direction" value="ltr">
-                <span>Left to right</span><span class="segment-code">LTR</span>
+                <span data-i18n="settings.ltr">Left to right</span><span class="segment-code">LTR</span>
               </label>
             </div>
           </section>
 
           <section class="settings-section" aria-labelledby="output-heading">
-            <h3 id="output-heading">Output</h3>
+            <h3 id="output-heading" data-i18n="settings.output">Output</h3>
             <div class="field">
-              <div class="field-label">Format</div>
-              <div class="segmented" role="radiogroup" aria-label="Output format">
+              <div class="field-label" data-i18n="settings.format">Format</div>
+              <div class="segmented" role="radiogroup" aria-label="Output format" data-i18n-aria="settings.formatAria">
                 <label class="segment">
                   <input type="radio" name="output-format" value="kepub">
                   <span>KEPUB</span>
@@ -154,18 +154,18 @@
               <p id="format-note" class="helper-text"></p>
             </div>
             <div class="field">
-              <label for="output-directory">Output folder</label>
+              <label for="output-directory" data-i18n="settings.outputFolder">Output folder</label>
               <div class="input-with-button">
-                <input id="output-directory" type="text" maxlength="4096" placeholder="Choose a folder for converted books" autocomplete="off" spellcheck="false" aria-describedby="output-directory-error">
-                <button id="browse-output" class="button button-secondary button-compact" type="button" aria-label="Browse for output folder">
-                  <span class="icon icon-folder-open" aria-hidden="true"></span><span>Browse</span>
+                <input id="output-directory" type="text" maxlength="4096" placeholder="Choose a folder for converted books" data-i18n-placeholder="settings.outputPlaceholder" autocomplete="off" spellcheck="false" aria-describedby="output-directory-error">
+                <button id="browse-output" class="button button-secondary button-compact" type="button" aria-label="Browse for output folder" data-i18n-aria="settings.browseAria">
+                  <span class="icon icon-folder-open" aria-hidden="true"></span><span data-i18n="settings.browse">Browse</span>
                 </button>
               </div>
               <p id="output-directory-error" class="field-error" hidden></p>
             </div>
-            <div class="quality-note">
+            <div class="quality-note" id="quality-note">
               <span class="icon icon-image" aria-hidden="true"></span>
-              <span>Images are preserved without recompression.</span>
+              <span id="quality-note-text">Original-quality passthrough: pages are preserved byte-for-byte without recompression.</span>
             </div>
           </section>
         </fieldset>
@@ -180,7 +180,7 @@
           <span id="result-detail" class="result-detail"></span>
         </div>
         <button id="result-open-folder" class="text-button" type="button">
-          <span class="icon icon-folder-open" aria-hidden="true"></span><span>Open folder</span>
+          <span class="icon icon-folder-open" aria-hidden="true"></span><span data-i18n="result.openFolder">Open folder</span>
         </button>
       </div>
 
@@ -188,7 +188,7 @@
         <div id="queue-summary" class="queue-summary">No volumes loaded</div>
         <div class="convert-area">
           <span id="convert-hint" class="convert-hint" hidden></span>
-          <button id="convert-button" class="button button-primary button-convert" type="button" disabled>Convert all</button>
+          <button id="convert-button" class="button button-primary button-convert" type="button" disabled data-i18n="convert.action">Convert all</button>
         </div>
       </div>
 
@@ -204,19 +204,249 @@
             <span id="progress-pages"></span>
             <span id="progress-percent" class="progress-percent"></span>
           </div>
-          <div id="progress-track" class="progress-track" role="progressbar" aria-label="Conversion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="progress-track" class="progress-track" role="progressbar" aria-label="Conversion progress" data-i18n-aria="progress.trackLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div id="progress-fill" class="progress-fill"></div>
           </div>
         </div>
-        <button id="cancel-button" class="button button-secondary" type="button">Cancel</button>
+        <button id="cancel-button" class="button button-secondary" type="button" data-i18n="progress.cancel">Cancel</button>
       </div>
     </footer>
+
+    <section id="editor-view" class="editor-view" aria-labelledby="editor-title" hidden>
+      <header class="editor-head">
+        <div class="editor-heading">
+          <span class="editor-kicker" data-i18n="editor.title">Volume editor</span>
+          <h1 id="editor-title" class="editor-title"></h1>
+        </div>
+        <div class="editor-head-meta">
+          <span id="editor-mode-badge" class="editor-mode-badge"></span>
+          <span id="editor-included-count" class="editor-count"></span>
+        </div>
+      </header>
+
+      <div class="editor-layout">
+        <aside class="editor-pages-pane" aria-labelledby="editor-pages-heading">
+          <div class="editor-pane-head">
+            <h2 id="editor-pages-heading" data-i18n="editor.pages">Pages</h2>
+            <span id="editor-pages-count" class="pane-count"></span>
+          </div>
+          <p class="editor-hint editor-reorder-hint" data-i18n="editor.reorderHint">Drag or Alt+↑/↓ to reorder.</p>
+          <div id="editor-page-list" class="editor-page-list" role="listbox" aria-orientation="vertical" aria-label="Volume pages" data-i18n-aria="editor.pageListAria"></div>
+        </aside>
+
+        <main class="editor-stage">
+          <div class="editor-stage-toolbar">
+            <div class="editor-page-nav">
+              <button id="editor-prev" class="icon-button editor-icon-button" type="button" aria-label="Previous page" title="Previous page" data-i18n-aria="editor.previousPage" data-i18n-title="editor.previousPage">
+                <span class="icon icon-chevron-left" aria-hidden="true"></span>
+              </button>
+              <span id="editor-position" class="editor-position"></span>
+              <button id="editor-next" class="icon-button editor-icon-button" type="button" aria-label="Next page" title="Next page" data-i18n-aria="editor.nextPage" data-i18n-title="editor.nextPage">
+                <span class="icon icon-chevron-right" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="editor-zoom" role="group" aria-label="Preview zoom" data-i18n-aria="editor.zoomGroupAria">
+              <button id="editor-zoom-out" class="icon-button editor-icon-button" type="button" aria-label="Zoom out" title="Zoom out" data-i18n-aria="editor.zoomOut" data-i18n-title="editor.zoomOut">
+                <span class="icon icon-zoom-out" aria-hidden="true"></span>
+              </button>
+              <button id="editor-zoom-fit" class="text-button editor-tool-button" type="button" data-i18n="editor.zoomFit">Fit</button>
+              <button id="editor-zoom-100" class="text-button editor-tool-button" type="button" data-i18n="editor.zoom100">100%</button>
+              <button id="editor-zoom-in" class="icon-button editor-icon-button" type="button" aria-label="Zoom in" title="Zoom in" data-i18n-aria="editor.zoomIn" data-i18n-title="editor.zoomIn">
+                <span class="icon icon-zoom-in" aria-hidden="true"></span>
+              </button>
+              <span id="editor-zoom-label" class="editor-zoom-label"></span>
+            </div>
+          </div>
+          <div class="editor-page-actions">
+            <button id="editor-cover-button" class="button button-secondary button-compact editor-page-action" type="button">
+              <span class="icon icon-star" aria-hidden="true"></span><span id="editor-cover-label"></span>
+            </button>
+            <button id="editor-exclude-button" class="button button-secondary button-compact editor-page-action" type="button">
+              <span id="editor-exclude-icon" class="icon icon-eye-off" aria-hidden="true"></span><span id="editor-exclude-label"></span>
+            </button>
+          </div>
+          <div id="editor-viewport" class="editor-viewport" tabindex="0" aria-label="Page preview" data-i18n-aria="editor.viewportAria">
+            <div id="editor-canvas" class="editor-canvas">
+              <img id="editor-image" class="editor-image" alt="" draggable="false">
+            </div>
+            <div id="editor-loading" class="editor-loading" role="status" hidden>
+              <span class="icon icon-loader-circle icon-spin" aria-hidden="true"></span>
+              <span id="editor-loading-text"></span>
+            </div>
+            <div id="editor-excluded-overlay" class="editor-excluded-overlay" hidden>
+              <span class="icon icon-eye-off" aria-hidden="true"></span>
+              <span data-i18n="editor.excludedNotice">This page is excluded and will not be exported.</span>
+            </div>
+          </div>
+          <div class="editor-stage-footer">
+            <span id="editor-preview-info" class="editor-preview-info"></span>
+            <button id="editor-hold-original" class="button button-secondary button-compact hold-original" type="button" data-i18n="editor.holdOriginal" data-i18n-title="editor.holdOriginal">Hold to view original</button>
+          </div>
+        </main>
+
+        <aside class="editor-controls-pane" aria-labelledby="editor-processing-heading">
+          <div class="editor-controls-scroll">
+            <div class="editor-pane-head">
+              <h2 id="editor-processing-heading" data-i18n="editor.processingHeading">Image processing</h2>
+            </div>
+            <p class="editor-hint" data-i18n="editor.processingHint">Settings apply to the entire volume. Only this page is previewed.</p>
+
+            <div id="editor-mode-card" class="editor-mode-card">
+              <strong id="editor-mode-title"></strong>
+              <p id="editor-mode-hint"></p>
+            </div>
+
+            <section class="editor-control-group" aria-labelledby="auto-crop-heading">
+              <h3 id="auto-crop-heading" data-i18n="processing.autoCrop">Automatic cropping</h3>
+              <div class="preference-row editor-switch-row">
+                <div>
+                  <label for="processing-auto-crop" data-i18n="processing.enableAutoCrop">Enable on this volume</label>
+                  <p data-i18n="processing.autoCropHint">Detects page margins individually on every page using the same volume settings.</p>
+                </div>
+                <div class="switch-with-reset">
+                  <button class="parameter-reset" type="button" data-reset-field="auto_crop"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+                  <input id="processing-auto-crop" class="switch" type="checkbox" role="switch" data-processing-toggle="auto_crop" data-processing-field="auto_crop">
+                </div>
+              </div>
+              <div class="slider-control">
+                <div class="slider-head">
+                  <label for="processing-auto-crop-tolerance" data-i18n="processing.tolerance">Tolerance</label>
+                  <span class="slider-value" id="value-auto_crop_tolerance"></span>
+                  <button class="parameter-reset" type="button" data-reset-field="auto_crop_tolerance">
+                    <span class="icon icon-rotate-ccw" aria-hidden="true"></span>
+                  </button>
+                </div>
+                <input type="range" id="processing-auto-crop-tolerance" data-processing-field="auto_crop_tolerance" min="0" max="100" step="1" value="12">
+                <p class="control-hint" data-i18n="processing.toleranceHint">Colour difference from the page background, 0–100.</p>
+              </div>
+              <div class="slider-control">
+                <div class="slider-head">
+                  <label for="processing-auto-crop-safety" data-i18n="processing.safety">Safety margin</label>
+                  <span class="slider-value" id="value-auto_crop_safety"></span>
+                  <button class="parameter-reset" type="button" data-reset-field="auto_crop_safety">
+                    <span class="icon icon-rotate-ccw" aria-hidden="true"></span>
+                  </button>
+                </div>
+                <input type="range" id="processing-auto-crop-safety" data-processing-field="auto_crop_safety" min="0" max="100" step="1" value="4">
+                <p class="control-hint" data-i18n="processing.safetyHint">Extra pixels kept around detected content, 0–100 px.</p>
+              </div>
+            </section>
+
+            <section class="editor-control-group" aria-labelledby="manual-crop-heading">
+              <h3 id="manual-crop-heading" data-i18n="processing.manualCrop">Manual crop (%)</h3>
+              <p class="control-hint" data-i18n="processing.manualCropHint">Independent edges, applied before automatic cropping.</p>
+              <div class="crop-grid">
+                <div class="crop-control">
+                  <div class="crop-head">
+                    <label for="processing-crop-top" data-i18n="processing.top">Top</label>
+                    <button class="parameter-reset" type="button" data-reset-field="crop_top"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+                  </div>
+                  <div class="crop-input"><input id="processing-crop-top" type="number" data-processing-field="crop_top" min="0" max="95" step="0.5" value="0" inputmode="decimal"><span>%</span></div>
+                </div>
+                <div class="crop-control">
+                  <div class="crop-head">
+                    <label for="processing-crop-bottom" data-i18n="processing.bottom">Bottom</label>
+                    <button class="parameter-reset" type="button" data-reset-field="crop_bottom"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+                  </div>
+                  <div class="crop-input"><input id="processing-crop-bottom" type="number" data-processing-field="crop_bottom" min="0" max="95" step="0.5" value="0" inputmode="decimal"><span>%</span></div>
+                </div>
+                <div class="crop-control">
+                  <div class="crop-head">
+                    <label for="processing-crop-left" data-i18n="processing.left">Left</label>
+                    <button class="parameter-reset" type="button" data-reset-field="crop_left"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+                  </div>
+                  <div class="crop-input"><input id="processing-crop-left" type="number" data-processing-field="crop_left" min="0" max="95" step="0.5" value="0" inputmode="decimal"><span>%</span></div>
+                </div>
+                <div class="crop-control">
+                  <div class="crop-head">
+                    <label for="processing-crop-right" data-i18n="processing.right">Right</label>
+                    <button class="parameter-reset" type="button" data-reset-field="crop_right"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+                  </div>
+                  <div class="crop-input"><input id="processing-crop-right" type="number" data-processing-field="crop_right" min="0" max="95" step="0.5" value="0" inputmode="decimal"><span>%</span></div>
+                </div>
+              </div>
+              <p id="processing-crop-error" class="field-error" role="alert" hidden></p>
+            </section>
+
+            <section class="editor-control-group" aria-labelledby="tone-heading">
+              <h3 id="tone-heading" data-i18n="processing.tone">Tone and colour</h3>
+              <div class="slider-control">
+                <div class="slider-head">
+                  <label for="processing-brightness" data-i18n="processing.brightness">Brightness</label>
+                  <span class="slider-value" id="value-brightness"></span>
+                  <button class="parameter-reset" type="button" data-reset-field="brightness"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+                </div>
+                <input type="range" id="processing-brightness" data-processing-field="brightness" min="0.5" max="1.5" step="0.01" value="1">
+              </div>
+              <div class="slider-control">
+                <div class="slider-head">
+                  <label for="processing-contrast" data-i18n="processing.contrast">Contrast</label>
+                  <span class="slider-value" id="value-contrast"></span>
+                  <button class="parameter-reset" type="button" data-reset-field="contrast"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+                </div>
+                <input type="range" id="processing-contrast" data-processing-field="contrast" min="0.5" max="1.5" step="0.01" value="1">
+              </div>
+              <div class="slider-control">
+                <div class="slider-head">
+                  <label for="processing-gamma" data-i18n="processing.gamma">Gamma</label>
+                  <span class="slider-value" id="value-gamma"></span>
+                  <button class="parameter-reset" type="button" data-reset-field="gamma"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+                </div>
+                <input type="range" id="processing-gamma" data-processing-field="gamma" min="0.2" max="3" step="0.01" value="1">
+                <p class="control-hint" data-i18n="processing.gammaHint">Gamma above 1 brightens midtones; below 1 darkens them.</p>
+              </div>
+              <div class="slider-control">
+                <div class="slider-head">
+                  <label for="processing-sharpness" data-i18n="processing.sharpness">Sharpness</label>
+                  <span class="slider-value" id="value-sharpness"></span>
+                  <button class="parameter-reset" type="button" data-reset-field="sharpness"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+                </div>
+                <input type="range" id="processing-sharpness" data-processing-field="sharpness" min="0" max="2" step="0.01" value="1">
+                <p class="control-hint" data-i18n="processing.sharpnessHint">0 = soft, 1 = original, 2 = sharp.</p>
+              </div>
+              <div class="preference-row editor-switch-row grayscale-row">
+                <div>
+                  <label for="processing-grayscale" data-i18n="processing.grayscale">Grayscale</label>
+                  <p data-i18n="processing.grayscaleHint">Convert all included pages to grayscale.</p>
+                </div>
+                <div class="switch-with-reset">
+                  <button class="parameter-reset" type="button" data-reset-field="grayscale"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+                  <input id="processing-grayscale" class="switch" type="checkbox" role="switch" data-processing-toggle="grayscale" data-processing-field="grayscale">
+                </div>
+              </div>
+            </section>
+
+            <section class="editor-control-group" aria-labelledby="margin-heading">
+              <h3 id="margin-heading" data-i18n="processing.outputMargin">Output margin</h3>
+              <div class="slider-control">
+                <div class="slider-head">
+                  <label for="processing-output-margin" class="visually-hidden-label" data-i18n="processing.outputMargin">Output margin</label>
+                  <span class="slider-value" id="value-output_margin"></span>
+                  <button class="parameter-reset" type="button" data-reset-field="output_margin"><span class="icon icon-rotate-ccw" aria-hidden="true"></span></button>
+                </div>
+                <input type="range" id="processing-output-margin" data-processing-field="output_margin" aria-label="Output margin" data-i18n-aria="processing.outputMargin" min="0" max="20" step="0.5" value="0">
+                <p class="control-hint" data-i18n="processing.outputMarginHint">Optional uniform white border, as % of the longest side.</p>
+              </div>
+            </section>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="editor-actions">
+        <p class="editor-footer-hint" data-i18n="editor.footerHint">Apply saves these changes in memory. Full-volume processing runs only during conversion.</p>
+        <div class="editor-action-buttons">
+          <button id="editor-reset" class="button button-secondary" type="button" title="Reset all page edits and processing settings" data-i18n-title="editor.resetTitle" data-i18n="editor.reset">Reset</button>
+          <button id="editor-cancel" class="button button-secondary" type="button" title="Discard unsaved changes and return to the queue" data-i18n-title="editor.cancelTitle" data-i18n="editor.cancel">Cancel</button>
+          <button id="editor-apply" class="button button-primary" type="button" title="Save these editor changes and return to the queue" data-i18n-title="editor.applyTitle" data-i18n="editor.apply">Apply</button>
+        </div>
+      </footer>
+    </section>
 
     <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
       <div class="drop-hint">
         <span class="icon icon-folders" aria-hidden="true"></span>
-        <strong>Drop to add folders</strong>
-        <span>Individual volumes or a complete series</span>
+        <strong data-i18n="drop.title">Drop to add folders</strong>
+        <span data-i18n="drop.hint">Individual volumes or a complete series</span>
       </div>
     </div>
 
@@ -225,75 +455,116 @@
 
   <dialog id="settings-dialog" class="dialog settings-dialog" aria-labelledby="app-settings-title">
     <div class="dialog-header">
-      <h2 id="app-settings-title">Settings</h2>
-      <button id="close-app-settings" class="icon-button" type="button" aria-label="Close settings">
+      <h2 id="app-settings-title" data-i18n="dialog.settingsTitle">Settings</h2>
+      <button id="close-app-settings" class="icon-button" type="button" aria-label="Close settings" data-i18n-aria="dialog.closeSettings">
         <span class="icon icon-x" aria-hidden="true"></span>
       </button>
     </div>
     <div class="dialog-body">
       <section class="dialog-section" aria-labelledby="theme-heading">
-        <h3 id="theme-heading">Theme</h3>
-        <div class="segmented" role="radiogroup" aria-label="Theme">
+        <h3 id="theme-heading" data-i18n="dialog.theme">Theme</h3>
+        <div class="segmented" role="radiogroup" aria-label="Theme" data-i18n-aria="dialog.themeAria">
           <label class="segment">
             <input type="radio" name="theme" value="dark">
-            <span class="icon icon-moon" aria-hidden="true"></span><span>Dark</span>
+            <span class="icon icon-moon" aria-hidden="true"></span><span data-i18n="dialog.theme.dark">Dark</span>
           </label>
           <label class="segment">
             <input type="radio" name="theme" value="light">
-            <span class="icon icon-sun" aria-hidden="true"></span><span>Light</span>
+            <span class="icon icon-sun" aria-hidden="true"></span><span data-i18n="dialog.theme.light">Light</span>
           </label>
           <label class="segment">
             <input type="radio" name="theme" value="system">
-            <span class="icon icon-monitor" aria-hidden="true"></span><span>System</span>
+            <span class="icon icon-monitor" aria-hidden="true"></span><span data-i18n="dialog.theme.system">System</span>
           </label>
         </div>
       </section>
+      <div class="dialog-field">
+        <div class="dialog-field-row">
+          <label for="ui-language-select" data-i18n="dialog.interfaceLanguage">Interface language</label>
+          <div class="select-wrap dialog-select-wrap">
+            <select id="ui-language-select">
+              <option value="en" data-i18n="language.en">English</option>
+              <option value="pl" data-i18n="language.pl">Polish</option>
+            </select>
+            <span class="icon icon-chevron-down select-chevron" aria-hidden="true"></span>
+          </div>
+        </div>
+        <p data-i18n="dialog.interfaceLanguageHint">Changes the interface only. Book metadata language stays independent.</p>
+      </div>
       <div class="preference-row">
         <div>
-          <label for="verify-toggle">Verify image integrity</label>
-          <p>Verify every archived image with SHA-256.</p>
+          <label for="verify-toggle" data-i18n="dialog.verify">Verify image integrity</label>
+          <p data-i18n="dialog.verifyHint">Verify every archived image with SHA-256.</p>
         </div>
         <input id="verify-toggle" class="switch" type="checkbox" role="switch">
       </div>
       <div class="preference-row">
         <div>
-          <label for="open-output-toggle">Open the output folder when finished</label>
-          <p>Show completed books after a successful conversion.</p>
+          <label for="open-output-toggle" data-i18n="dialog.openOutput">Open the output folder when finished</label>
+          <p data-i18n="dialog.openOutputHint">Show completed books after a successful conversion.</p>
         </div>
         <input id="open-output-toggle" class="switch" type="checkbox" role="switch">
       </div>
     </div>
     <div class="dialog-footer">
-      <span class="dialog-footnote">Changes are saved automatically.</span>
-      <button id="settings-done" class="button button-secondary button-compact" type="button">Done</button>
+      <span class="dialog-footnote" data-i18n="dialog.savedNote">Changes are saved automatically.</span>
+      <button id="settings-done" class="button button-secondary button-compact" type="button" data-i18n="dialog.done">Done</button>
+    </div>
+  </dialog>
+
+  <dialog id="copy-settings-dialog" class="dialog copy-dialog" aria-labelledby="copy-title">
+    <div class="dialog-header">
+      <h2 id="copy-title" data-i18n="copy.title">Copy processing settings</h2>
+      <button id="copy-close" class="icon-button" type="button" aria-label="Cancel" data-i18n-aria="copy.cancel">
+        <span class="icon icon-x" aria-hidden="true"></span>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <p class="dialog-text" data-i18n="copy.description">Only image processing settings will be copied. Page order, exclusions, cover, numbering and metadata will not change.</p>
+      <div class="copy-source">
+        <span data-i18n="copy.source">Copy from:</span>
+        <strong id="copy-source-title"></strong>
+        <span id="copy-source-mode" class="copy-source-mode"></span>
+      </div>
+      <div class="copy-targets-header">
+        <span data-i18n="copy.targetsLabel">Volumes to update</span>
+        <button id="copy-select-all" class="link-button" type="button" data-i18n="copy.selectAll">Select all others</button>
+      </div>
+      <div id="copy-target-list" class="copy-target-list" role="group" aria-label="Volumes to update" data-i18n-aria="copy.targetsLabel"></div>
+      <p id="copy-no-targets" class="dialog-text copy-no-targets" hidden data-i18n="copy.noTargets">Add another volume to copy these settings.</p>
+    </div>
+    <div class="dialog-actions">
+      <button id="copy-cancel" class="button button-secondary button-compact" type="button" data-i18n="copy.cancel">Cancel</button>
+      <button id="copy-all" class="button button-secondary button-compact" type="button" data-i18n="copy.copyAll">All other volumes</button>
+      <button id="copy-selected" class="button button-primary button-compact" type="button"></button>
     </div>
   </dialog>
 
   <dialog id="conflict-dialog" class="dialog conflict-dialog" aria-labelledby="conflict-title">
     <div class="dialog-header">
-      <h2 id="conflict-title">Existing files</h2>
+      <h2 id="conflict-title" data-i18n="dialog.conflictTitle">Existing files</h2>
     </div>
     <div class="dialog-body">
       <p id="conflict-message" class="dialog-text"></p>
       <ul id="conflict-list" class="conflict-list"></ul>
     </div>
     <div class="dialog-actions">
-      <button id="conflict-cancel" class="button button-secondary button-compact" type="button">Cancel</button>
-      <button id="conflict-skip" class="button button-secondary button-compact" type="button">Skip existing files</button>
-      <button id="conflict-replace" class="button button-danger button-compact" type="button">Replace existing files</button>
+      <button id="conflict-cancel" class="button button-secondary button-compact" type="button" data-i18n="dialog.conflictCancel">Cancel</button>
+      <button id="conflict-skip" class="button button-secondary button-compact" type="button" data-i18n="dialog.conflictSkip">Skip existing files</button>
+      <button id="conflict-replace" class="button button-danger button-compact" type="button" data-i18n="dialog.conflictReplace">Replace existing files</button>
     </div>
   </dialog>
 
   <dialog id="exit-dialog" class="dialog exit-dialog" aria-labelledby="exit-title">
     <div class="dialog-header">
-      <h2 id="exit-title">Stop and exit?</h2>
+      <h2 id="exit-title" data-i18n="dialog.exitTitle">Stop and exit?</h2>
     </div>
     <div class="dialog-body">
       <p id="exit-message" class="dialog-text"></p>
     </div>
     <div class="dialog-actions">
-      <button id="exit-cancel" class="button button-secondary button-compact" type="button">Keep working</button>
-      <button id="exit-confirm" class="button button-danger button-compact" type="button">Stop and exit</button>
+      <button id="exit-cancel" class="button button-secondary button-compact" type="button" data-i18n="dialog.exitKeep">Keep working</button>
+      <button id="exit-confirm" class="button button-danger button-compact" type="button" data-i18n="dialog.exitStop">Stop and exit</button>
     </div>
   </dialog>
 </body>
