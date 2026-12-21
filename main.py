@@ -1,4 +1,4 @@
-"""Temporary command-line interface for the Komi conversion engine."""
+"""Komi entry point: GUI with no arguments, command-line interface otherwise."""
 
 from __future__ import annotations
 
@@ -106,7 +106,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the CLI and return a process exit code."""
+    """Launch the desktop GUI without arguments, or run the CLI with arguments."""
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        from gui import main as gui_main
+
+        return gui_main()
+
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
@@ -172,6 +179,10 @@ class _ProgressPrinter:
             print(f"[{event.volume_index}/{event.volume_total}] {event.title}: skipped")
         elif event.stage is ProgressStage.FAILED:
             print(f"[{event.volume_index}/{event.volume_total}] {event.title}: failed")
+        elif event.stage is ProgressStage.CANCELLED:
+            print(
+                f"[{event.volume_index}/{event.volume_total}] {event.title}: cancelled"
+            )
 
     def _finish_status(self) -> None:
         if self._status_width:

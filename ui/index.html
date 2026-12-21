@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; font-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Komi</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div id="app" class="app" aria-busy="true">
+    <header class="topbar">
+      <div class="brand" aria-label="Komi">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2.75" y="3.75" width="18.5" height="16.5" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M8.1 7.7v8.6M8.1 12l4.5-4.3M8.1 12l4.9 4.3" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M16.4 8.2v7.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.45"/>
+        </svg>
+        <span class="brand-word">Komi</span>
+      </div>
+      <button id="open-app-settings" class="icon-button" type="button" aria-label="Application settings" title="Settings">
+        <span class="icon icon-settings" aria-hidden="true"></span>
+      </button>
+    </header>
+
+    <main class="workspace">
+      <section class="queue-pane" aria-label="Volume queue">
+        <div id="empty-state" class="empty-state">
+          <div class="empty-icon" aria-hidden="true"><span class="icon icon-folders"></span></div>
+          <h1>Add your manga</h1>
+          <p class="empty-copy">Drop folders here, or browse your computer.</p>
+          <div class="empty-actions">
+            <button id="empty-add" class="button button-primary" type="button" data-action="add-volumes" disabled>Add folder</button>
+            <button id="empty-series" class="button button-secondary" type="button" data-action="import-series" disabled>Import series</button>
+          </div>
+          <p class="empty-hint">Use <strong>Import series</strong> for a folder that contains your volume folders.</p>
+        </div>
+
+        <div id="queue-view" class="queue-view" hidden>
+          <div class="queue-header">
+            <div class="queue-title">
+              <h1>Volumes</h1>
+              <span id="volume-count" class="queue-count"></span>
+            </div>
+            <div class="queue-actions">
+              <button class="text-button" type="button" data-action="add-volumes" title="Add one or more folders, one volume per folder" disabled>
+                <span class="icon icon-folder-plus" aria-hidden="true"></span><span>Add folder</span>
+              </button>
+              <button class="text-button" type="button" data-action="import-series" title="Import a parent folder; each immediate subfolder becomes a volume" disabled>
+                <span class="icon icon-folders" aria-hidden="true"></span><span>Import series</span>
+              </button>
+              <button id="clear-all" class="text-button text-button-danger" type="button" title="Remove every volume from the queue" disabled>
+                <span class="icon icon-trash" aria-hidden="true"></span><span>Clear all</span>
+              </button>
+            </div>
+          </div>
+          <div id="numbering-note" class="numbering-note" hidden>
+            <span>Custom volume numbers stay fixed when you reorder.</span>
+            <button id="reset-numbering" class="link-button" type="button">Use automatic numbering</button>
+          </div>
+          <div id="volume-list" class="volume-list" role="list" aria-label="Volumes"></div>
+        </div>
+
+        <div id="import-banner" class="import-banner" role="status" hidden>
+          <span class="icon icon-loader-circle icon-spin" aria-hidden="true"></span>
+          <span id="import-text"></span>
+        </div>
+      </section>
+
+      <aside class="settings-panel" aria-label="Conversion settings">
+        <div class="panel-heading">
+          <h2>Conversion</h2>
+        </div>
+        <fieldset id="conversion-fields" class="settings-fields" aria-label="Conversion settings">
+          <section class="settings-section" aria-labelledby="metadata-heading">
+            <h3 id="metadata-heading">Metadata</h3>
+            <div class="field">
+              <label for="series">Series</label>
+              <input id="series" type="text" maxlength="500" placeholder="e.g. Berserk" autocomplete="off" spellcheck="false" aria-describedby="series-error">
+              <p id="series-error" class="field-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="author">Author</label>
+              <input id="author" type="text" maxlength="500" placeholder="Author name" autocomplete="off" spellcheck="false" aria-describedby="author-error">
+              <p id="author-error" class="field-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="language-select">Language</label>
+              <div class="select-wrap">
+                <select id="language-select">
+                  <option value="pl">Polish</option>
+                  <option value="en">English</option>
+                  <option value="ja">Japanese</option>
+                  <option value="de">German</option>
+                  <option value="fr">French</option>
+                  <option value="es">Spanish</option>
+                  <option value="it">Italian</option>
+                  <option value="custom">Custom…</option>
+                </select>
+                <span class="icon icon-chevron-down select-chevron" aria-hidden="true"></span>
+              </div>
+              <input id="language-custom" type="text" maxlength="64" placeholder="e.g. pt-BR" autocomplete="off" spellcheck="false" aria-label="Custom language tag" aria-describedby="language-custom-error" hidden>
+              <p id="language-custom-error" class="field-error" hidden></p>
+            </div>
+          </section>
+
+          <section class="settings-section" aria-labelledby="numbering-heading">
+            <h3 id="numbering-heading">Numbering</h3>
+            <div class="field">
+              <label for="start-volume">Starting volume</label>
+              <input id="start-volume" type="number" min="1" step="1" inputmode="numeric" aria-describedby="start-volume-error">
+              <p id="start-volume-error" class="field-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="title-template">Title template</label>
+              <input id="title-template" type="text" maxlength="500" autocomplete="off" spellcheck="false" aria-describedby="title-template-error title-preview">
+              <p id="title-template-error" class="field-error" hidden></p>
+              <div class="title-preview" aria-live="polite">
+                <span class="preview-label">Preview</span>
+                <span id="title-preview" class="preview-value is-empty"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-section" aria-labelledby="reading-heading">
+            <h3 id="reading-heading">Reading</h3>
+            <div class="segmented" role="radiogroup" aria-label="Reading direction">
+              <label class="segment">
+                <input type="radio" name="direction" value="rtl">
+                <span>Right to left</span><span class="segment-code">RTL</span>
+              </label>
+              <label class="segment">
+                <input type="radio" name="direction" value="ltr">
+                <span>Left to right</span><span class="segment-code">LTR</span>
+              </label>
+            </div>
+          </section>
+
+          <section class="settings-section" aria-labelledby="output-heading">
+            <h3 id="output-heading">Output</h3>
+            <div class="field">
+              <div class="field-label">Format</div>
+              <div class="segmented" role="radiogroup" aria-label="Output format">
+                <label class="segment">
+                  <input type="radio" name="output-format" value="kepub">
+                  <span>KEPUB</span>
+                </label>
+                <label class="segment">
+                  <input type="radio" name="output-format" value="cbz">
+                  <span>CBZ</span>
+                </label>
+              </div>
+              <p id="format-note" class="helper-text"></p>
+            </div>
+            <div class="field">
+              <label for="output-directory">Output folder</label>
+              <div class="input-with-button">
+                <input id="output-directory" type="text" maxlength="4096" placeholder="Choose a folder for converted books" autocomplete="off" spellcheck="false" aria-describedby="output-directory-error">
+                <button id="browse-output" class="button button-secondary button-compact" type="button" aria-label="Browse for output folder">
+                  <span class="icon icon-folder-open" aria-hidden="true"></span><span>Browse</span>
+                </button>
+              </div>
+              <p id="output-directory-error" class="field-error" hidden></p>
+            </div>
+            <div class="quality-note">
+              <span class="icon icon-image" aria-hidden="true"></span>
+              <span>Images are preserved without recompression.</span>
+            </div>
+          </section>
+        </fieldset>
+      </aside>
+    </main>
+
+    <footer class="bottom-area">
+      <div id="result-banner" class="result-banner" role="status" hidden>
+        <span id="result-icon" class="icon result-icon" aria-hidden="true"></span>
+        <div class="result-copy">
+          <span id="result-text" class="result-text"></span>
+          <span id="result-detail" class="result-detail"></span>
+        </div>
+        <button id="result-open-folder" class="text-button" type="button">
+          <span class="icon icon-folder-open" aria-hidden="true"></span><span>Open folder</span>
+        </button>
+      </div>
+
+      <div id="action-bar" class="action-bar">
+        <div id="queue-summary" class="queue-summary">No volumes loaded</div>
+        <div class="convert-area">
+          <span id="convert-hint" class="convert-hint" hidden></span>
+          <button id="convert-button" class="button button-primary button-convert" type="button" disabled>Convert all</button>
+        </div>
+      </div>
+
+      <div id="conversion-panel" class="conversion-panel" hidden aria-live="polite">
+        <div class="progress-main">
+          <div class="progress-heading">
+            <span id="progress-title" class="progress-title"></span>
+            <span id="progress-volume" class="progress-volume"></span>
+          </div>
+          <div class="progress-details">
+            <span id="progress-operation"></span>
+            <span class="progress-dot" aria-hidden="true">·</span>
+            <span id="progress-pages"></span>
+            <span id="progress-percent" class="progress-percent"></span>
+          </div>
+          <div id="progress-track" class="progress-track" role="progressbar" aria-label="Conversion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+        <button id="cancel-button" class="button button-secondary" type="button">Cancel</button>
+      </div>
+    </footer>
+
+    <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+      <div class="drop-hint">
+        <span class="icon icon-folders" aria-hidden="true"></span>
+        <strong>Drop to add folders</strong>
+        <span>Individual volumes or a complete series</span>
+      </div>
+    </div>
+
+    <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  </div>
+
+  <dialog id="settings-dialog" class="dialog settings-dialog" aria-labelledby="app-settings-title">
+    <div class="dialog-header">
+      <h2 id="app-settings-title">Settings</h2>
+      <button id="close-app-settings" class="icon-button" type="button" aria-label="Close settings">
+        <span class="icon icon-x" aria-hidden="true"></span>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <section class="dialog-section" aria-labelledby="theme-heading">
+        <h3 id="theme-heading">Theme</h3>
+        <div class="segmented" role="radiogroup" aria-label="Theme">
+          <label class="segment">
+            <input type="radio" name="theme" value="dark">
+            <span class="icon icon-moon" aria-hidden="true"></span><span>Dark</span>
+          </label>
+          <label class="segment">
+            <input type="radio" name="theme" value="light">
+            <span class="icon icon-sun" aria-hidden="true"></span><span>Light</span>
+          </label>
+          <label class="segment">
+            <input type="radio" name="theme" value="system">
+            <span class="icon icon-monitor" aria-hidden="true"></span><span>System</span>
+          </label>
+        </div>
+      </section>
+      <div class="preference-row">
+        <div>
+          <label for="verify-toggle">Verify image integrity</label>
+          <p>Verify every archived image with SHA-256.</p>
+        </div>
+        <input id="verify-toggle" class="switch" type="checkbox" role="switch">
+      </div>
+      <div class="preference-row">
+        <div>
+          <label for="open-output-toggle">Open the output folder when finished</label>
+          <p>Show completed books after a successful conversion.</p>
+        </div>
+        <input id="open-output-toggle" class="switch" type="checkbox" role="switch">
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <span class="dialog-footnote">Changes are saved automatically.</span>
+      <button id="settings-done" class="button button-secondary button-compact" type="button">Done</button>
+    </div>
+  </dialog>
+
+  <dialog id="conflict-dialog" class="dialog conflict-dialog" aria-labelledby="conflict-title">
+    <div class="dialog-header">
+      <h2 id="conflict-title">Existing files</h2>
+    </div>
+    <div class="dialog-body">
+      <p id="conflict-message" class="dialog-text"></p>
+      <ul id="conflict-list" class="conflict-list"></ul>
+    </div>
+    <div class="dialog-actions">
+      <button id="conflict-cancel" class="button button-secondary button-compact" type="button">Cancel</button>
+      <button id="conflict-skip" class="button button-secondary button-compact" type="button">Skip existing files</button>
+      <button id="conflict-replace" class="button button-danger button-compact" type="button">Replace existing files</button>
+    </div>
+  </dialog>
+
+  <dialog id="exit-dialog" class="dialog exit-dialog" aria-labelledby="exit-title">
+    <div class="dialog-header">
+      <h2 id="exit-title">Stop and exit?</h2>
+    </div>
+    <div class="dialog-body">
+      <p id="exit-message" class="dialog-text"></p>
+    </div>
+    <div class="dialog-actions">
+      <button id="exit-cancel" class="button button-secondary button-compact" type="button">Keep working</button>
+      <button id="exit-confirm" class="button button-danger button-compact" type="button">Stop and exit</button>
+    </div>
+  </dialog>
+</body>
+</html>

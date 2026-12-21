@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import gui
 from main import main
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -217,3 +218,16 @@ def test_main_script_help_is_available_in_a_real_subprocess() -> None:
         assert flag in completed.stdout
     assert "lossless" in completed.stdout
     assert completed.stderr == ""
+
+
+def test_no_argument_entry_point_dispatches_to_the_desktop_gui(monkeypatch) -> None:
+    called = []
+
+    def fake_gui_main() -> int:
+        called.append(True)
+        return 0
+
+    monkeypatch.setattr(gui, "main", fake_gui_main)
+
+    assert main([]) == 0
+    assert called == [True]

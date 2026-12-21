@@ -5,6 +5,7 @@ from __future__ import annotations
 import zipfile
 from hashlib import sha256
 from pathlib import Path
+from threading import Event
 from xml.etree import ElementTree
 
 import pytest
@@ -12,6 +13,7 @@ import pytest
 from core.archive import ArchiveValidationError, VerificationError, verify_images
 from core.cbz import image_entry_names, validate_cbz
 from core.converter import (
+    ConversionCancelled,
     ConversionOptions,
     OutputCollisionError,
     ProgressStage,
@@ -365,6 +367,60 @@ def test_cancellation_removes_the_temporary_archive_and_keeps_an_existing_output
         )
 
     assert destination.read_bytes() == b"existing completed archive"
+    assert _temporary_files(output) == []
+
+
+def test_cooperative_cancellation_stops_between_pages_and_cleans_the_temporary_archive(
+    sample_volume: Path, tmp_path: Path
+) -> None:
+    output = tmp_path / "out"
+    output.mkdir()
+    destination = output / "Berserk - Tom 01.kepub.epub"
+    destination.write_bytes(b"existing completed archive")
+    cancel = Event()
+    events = []
+
+    def request_cancel(event) -> None:
+        events.append(event)
+        if event.stage is ProgressStage.CONVERTING and event.current_page == 1:
+            cancel.set()
+
+    with pytest.raises(ConversionCancelled, match="cancelled"):
+        convert(
+            _options(sample_volume, output, overwrite=True),
+            progress=request_cancel,
+            cancel=cancel,
+        )
+
+    assert destination.read_bytes() == b"existing completed archive"
+    assert _temporary_files(output) == []
+    assert events[-1].stage is ProgressStage.CANCELLED
+    assert events[-1].current_page == 1
+    assert events[-1].total_pages == 4
+
+
+def test_batch_cooperative_cancellation_keeps_completed_volumes_and_stops_later_ones(
+    make_volume, tmp_path: Path
+) -> None:
+    collection = tmp_path / "collection"
+    make_volume("Volume 1", root=collection)
+    make_volume("Volume 2", root=collection)
+    output = tmp_path / "out"
+    cancel = Event()
+
+    def request_cancel(event) -> None:
+        if event.stage is ProgressStage.COMPLETED:
+            cancel.set()
+
+    with pytest.raises(ConversionCancelled):
+        convert(
+            _options(collection, output, batch=True, output_format="cbz"),
+            progress=request_cancel,
+            cancel=cancel,
+        )
+
+    assert (output / "Berserk - Tom 01.cbz").is_file()
+    assert not (output / "Berserk - Tom 02.cbz").exists()
     assert _temporary_files(output) == []
 
 

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
+from threading import Event
 
 from .archive import (
     create_temporary_archive,
@@ -57,6 +58,7 @@ class ProgressStage(str, Enum):
     COMPLETED = "completed"
     SKIPPED = "skipped"
     FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 class ResultStatus(str, Enum):
@@ -73,6 +75,10 @@ class ConversionError(KomiError):
 
 class OutputCollisionError(ConversionError):
     """Raised when two planned volumes would publish the same output filename."""
+
+
+class ConversionCancelled(KomiError):
+    """Raised when a caller-requested cancellation stops conversion safely."""
 
 
 @dataclass(frozen=True)
@@ -184,7 +190,7 @@ class _VolumePlan:
     destination: Path
 
 
-_SUFFIXES = {
+OUTPUT_SUFFIXES = {
     OutputFormat.KEPUB: ".kepub.epub",
     OutputFormat.CBZ: ".cbz",
 }
@@ -193,14 +199,20 @@ _SUFFIXES = {
 def convert(
     options: ConversionOptions,
     progress: Callable[[ProgressEvent], None] | None = None,
+    cancel: Event | None = None,
 ) -> ConversionReport:
     """Convert the selected volume or immediate subdirectories sequentially.
 
     Invalid configuration raises an exception before anything is converted.
     Problems confined to one volume become failed results, so later volumes
     keep their planned numbers and can still be converted.
+
+    If ``cancel`` is set, conversion raises ``ConversionCancelled`` at the
+    next safe page boundary. Completed outputs are kept and unpublished
+    temporary archives are removed.
     """
     started = time.perf_counter()
+    _raise_if_cancelled(cancel)
     source = _validated_source(Path(options.source).expanduser())
     output_format = _output_format(options.output_format)
     direction = _direction(options.direction)
@@ -229,7 +241,7 @@ def convert(
         if options.batch
         else [source]
     )
-    suffix = _SUFFIXES[output_format]
+    suffix = OUTPUT_SUFFIXES[output_format]
     plans: list[_VolumePlan] = []
     for index, directory in enumerate(directories):
         number = start_volume + index
@@ -263,6 +275,7 @@ def convert(
     results: list[VolumeResult] = []
     total = len(plans)
     for plan in plans:
+        _raise_if_cancelled(cancel)
         results.append(
             _convert_plan(
                 plan=plan,
@@ -274,6 +287,7 @@ def convert(
                 author=author,
                 language=language,
                 progress=progress,
+                cancel=cancel,
             )
         )
 
@@ -295,6 +309,7 @@ def _convert_plan(
     author: str,
     language: str,
     progress: Callable[[ProgressEvent], None] | None,
+    cancel: Event | None,
 ) -> VolumeResult:
     started = time.perf_counter()
     pages = 0
@@ -319,6 +334,13 @@ def _convert_plan(
                 )
             )
 
+    def report_page(stage: ProgressStage) -> Callable[[int, int], None]:
+        def report(current: int, count: int) -> None:
+            emit(stage, current, count)
+            _raise_if_cancelled(cancel)
+
+        return report
+
     def result(
         status: ResultStatus,
         *,
@@ -342,6 +364,7 @@ def _convert_plan(
 
     temporary: Path | None = None
     try:
+        _raise_if_cancelled(cancel)
         if plan.destination.exists() or plan.destination.is_symlink():
             if not plan.destination.is_file():
                 emit(ProgressStage.FAILED, 0, 0)
@@ -363,10 +386,12 @@ def _convert_plan(
                 )
 
         emit(ProgressStage.STARTING, 0, 0)
+        _raise_if_cancelled(cancel)
         volume = scan_volume(plan.directory)
         pages = len(volume.images)
         input_bytes = sum(image.byte_size for image in volume.images)
         emit(ProgressStage.CONVERTING, 0, pages)
+        _raise_if_cancelled(cancel)
         metadata = create_book_metadata(
             series=series,
             author=author,
@@ -376,6 +401,7 @@ def _convert_plan(
         )
 
         try:
+            _raise_if_cancelled(cancel)
             temporary = create_temporary_archive(plan.destination)
 
             if output_format is OutputFormat.KEPUB:
@@ -384,32 +410,31 @@ def _convert_plan(
                     volume,
                     metadata,
                     direction.value,
-                    lambda current, count: emit(
-                        ProgressStage.CONVERTING, current, count
-                    ),
+                    report_page(ProgressStage.CONVERTING),
                 )
+                _raise_if_cancelled(cancel)
                 validate_kepub(temporary, volume, metadata, direction.value)
             else:
                 build_cbz(
                     temporary,
                     volume,
-                    lambda current, count: emit(
-                        ProgressStage.CONVERTING, current, count
-                    ),
+                    report_page(ProgressStage.CONVERTING),
                 )
+                _raise_if_cancelled(cancel)
                 validate_cbz(temporary, volume)
 
+            _raise_if_cancelled(cancel)
             if options.verify:
                 emit(ProgressStage.VERIFYING, 0, pages)
                 images_to_verify = _verification_pairs(volume, output_format)
                 verify_images(
                     temporary,
                     images_to_verify,
-                    lambda current, count: emit(
-                        ProgressStage.VERIFYING, current, count
-                    ),
+                    report_page(ProgressStage.VERIFYING),
                 )
+                _raise_if_cancelled(cancel)
 
+            _raise_if_cancelled(cancel)
             publish_archive(temporary, plan.destination, options.overwrite)
             temporary = None
         finally:
@@ -423,6 +448,9 @@ def _convert_plan(
             output_bytes=output_bytes,
             verified=options.verify,
         )
+    except ConversionCancelled:
+        emit(ProgressStage.CANCELLED, last_page, pages)
+        raise
     except FileExistsError:
         message = (
             f"Output file already exists: '{plan.destination}'. "
@@ -468,6 +496,11 @@ def _check_collisions(plans: list[_VolumePlan]) -> None:
                 "or choose a different series name."
             )
         seen[key] = plan
+
+
+def _raise_if_cancelled(cancel: Event | None) -> None:
+    if cancel is not None and cancel.is_set():
+        raise ConversionCancelled("Conversion cancelled by the user.")
 
 
 def _validated_source(source: Path) -> Path:
